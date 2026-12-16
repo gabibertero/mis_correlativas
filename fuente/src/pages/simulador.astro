@@ -187,10 +187,16 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
   .seg-op { position: relative; flex: 1 1 0; display: flex; min-width: 0; }
   .seg-op > span { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 40px; padding: 2px 3px; letter-spacing: -.01em; border-radius: 9px; font-size: var(--t-xs); font-weight: 600; line-height: 1.15; text-align: center; color: var(--suave); transition: background .15s, color .15s, box-shadow .15s; }
   .seg-op:hover > span { color: var(--texto); background: var(--sup); }
-  .seg-op input:checked + span { background: var(--sup); color: var(--texto); box-shadow: 0 0 0 1px var(--borde-fuerte), var(--sombra); }
-  .seg-op[data-sim-op='regular'] input:checked + span { background: var(--e-regular-bg); color: var(--e-regular); box-shadow: 0 0 0 1px currentColor; }
-  .seg-op[data-sim-op='aprobada'] input:checked + span { background: var(--e-aprobada-bg); color: var(--e-aprobada); box-shadow: 0 0 0 1px currentColor; }
-  .seg-op[data-sim-op='libre'] input:checked + span { background: var(--e-libre-bg); color: var(--e-libre); box-shadow: 0 0 0 1px currentColor; }
+  .seg { isolation: isolate; }
+  .seg-op input:checked + span { color: var(--texto); --base-seg: var(--sup); --borde-seg: var(--borde-fuerte); background: transparent; }
+  .seg-op input:checked + span::before {
+    content: ''; position: absolute; inset: 0; border-radius: 9px; z-index: -1;
+    background: var(--base-seg); box-shadow: 0 0 0 1px var(--borde-seg,currentColor);
+    transform-origin: left center; pointer-events: none;
+  }
+  .seg-op[data-sim-op='regular'] input:checked + span { --base-seg:var(--e-regular-bg); color:var(--e-regular); --borde-seg:currentColor; }
+  .seg-op[data-sim-op='aprobada'] input:checked + span { --base-seg:var(--e-aprobada-bg); color:var(--e-aprobada); --borde-seg:currentColor; }
+  .seg-op[data-sim-op='libre'] input:checked + span { --base-seg:var(--e-libre-bg); color:var(--e-libre); --borde-seg:currentColor; }
   @media (min-width: 640px) { .seg { display: inline-flex; justify-self: start; } .seg-op { flex: 0 0 auto; } .seg-op > span { padding-inline: var(--s-3); } }
 
   .lista > .vacio { display: grid; justify-items: center; gap: var(--s-2); }

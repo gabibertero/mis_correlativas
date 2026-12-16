@@ -231,7 +231,22 @@ if ('IntersectionObserver' in window) {
   new IntersectionObserver(([e]) => { panelVisible = e.isIntersecting; barra.hidden = panelVisible || panel.dataset.cambios !== 'si'; }, { threshold: 0.15 }).observe(panel);
 }
 
-for (const f of filas) $('[data-sim-opciones]', f).addEventListener('change', registrarCambio);
+// Sólo se desplaza el fondo. El texto y los radios conservan su posición y foco.
+for (const f of filas) $('[data-sim-opciones]', f).addEventListener('change', e => {
+  const origen = radio(f, seleccion[f.dataset.simMateria] ?? 'real')?.nextElementSibling;
+  const destino = e.target.nextElementSibling;
+  const inicio = origen?.getBoundingClientRect();
+  registrarCambio();
+  if (movimientoReducido.matches || !inicio?.width || !destino?.animate) return;
+  const fin = destino.getBoundingClientRect();
+  if (!fin.width || origen === destino) return;
+  destino.style.setProperty('--desde', `${inicio.x - fin.x}px`);
+  destino.style.setProperty('--escala', String(inicio.width / fin.width));
+  destino.animate([
+    { transform:'translateX(var(--desde)) scaleX(var(--escala))' },
+    { transform:'translateX(0) scaleX(1)' },
+  ], { pseudoElement:'::before', duration:230, easing:'cubic-bezier(.2,.8,.25,1)' });
+});
 for (const r of filtros) r.addEventListener('change', filtrar);
 buscar.addEventListener('input', filtrar);
 reset.addEventListener('click', () => volverAlReal(buscar));

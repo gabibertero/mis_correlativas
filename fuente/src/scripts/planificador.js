@@ -263,15 +263,51 @@ function pintarCreditos() {
 }
 
 function cambiarPlan(id, ns) {
-  plan[id] = ns; guardarPlan(plan); guardarMarcas(); pintarCuatris();
+  const previo = plan[id];
+  plan[id] = ns;
+  if (!guardarPlan(plan)) {
+    plan[id] = previo;
+    recursar.clear();
+    for (const n of anterior.recursar) recursar.add(n);
+    anterior = undefined; botonDeshacer.hidden = true;
+    pintarCuatris();
+    decir('No se pudo guardar el cambio. Revisá el espacio disponible.');
+    return false;
+  }
+  guardarMarcas(); pintarCuatris();
   $(`[data-cuatri="${id}"] [data-campo="materia"]`).focus();
+  return true;
 }
+// El desplazamiento se limita a una tarjeta. No atravesar otras columnas en móvil.
+function llegada(n, id, origen) {
+  const fila = $(`[data-cuatri="${id}"] li[draggable][data-materia="${n}"]`);
+  if (!fila?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const fin = fila.getBoundingClientRect();
+  const dx = origen ? Math.sign(origen.x - fin.x) * 24 : 0;
+  const dy = origen ? Math.sign(origen.y - fin.y) * 12 : 8;
+  fila.animate([
+    { transform: `translate(${dx}px,${dy}px) scale(.98)`, opacity:.65 },
+    { transform: 'none', opacity:1, offset:.65, backgroundColor:'var(--acento-suave)' },
+    { transform:'none', opacity:1, backgroundColor:'var(--sup2)' }
+  ], { duration:360, easing:'cubic-bezier(.2,.75,.3,1)' });
+}
+
 function mover(n, desde, hacia) {
   if (desde === hacia || !plan[desde]?.includes(n) || !plan[hacia]) return false;
+  const origen = $(`[data-cuatri="${desde}"] li[draggable][data-materia="${n}"]`)?.getBoundingClientRect();
   prepararDeshacer(desde);
   plan[desde] = plan[desde].filter((x) => x !== n); plan[hacia] = [...plan[hacia], n];
   visibles = Math.max(visibles, periodosActivos().indexOf(hacia) + 1);
-  guardarPlan(plan); pintarCuatris();
+  if (!guardarPlan(plan)) {
+    plan[desde] = anterior.plan[desde]; plan[hacia] = anterior.plan[hacia];
+    visibles = anterior.visibles;
+    anterior = undefined; botonDeshacer.hidden = true;
+    pintarCuatris();
+    decir('No se pudo guardar el cambio. Revisá el espacio disponible.');
+    return false;
+  }
+  pintarCuatris();
+  llegada(n, hacia, origen);
   confirmarCambio(`Moviste ${M.nombreCorto(n)} a ${nombreDe(hacia)}.`, arts[ids.indexOf(hacia)]);
   return true;
 }
@@ -285,7 +321,8 @@ arts.forEach((art) => {
     if (!n) return;
     prepararDeshacer(id);
     if (select.selectedOptions[0]?.dataset.recursar === 'si') recursar.add(n);
-    cambiarPlan(id, [...plan[id], n]);
+    if (!cambiarPlan(id, [...plan[id], n])) return;
+    llegada(n, id);
     confirmarCambio(`Agregaste ${M.nombreCorto(n)} a ${nombreDe(id)}.`, art);
   });
   art.addEventListener('change', (ev) => {
@@ -311,7 +348,7 @@ arts.forEach((art) => {
       confirmarCambio(`${M.nombreCorto(n)} ${recursar.has(n) ? 'quedó marcada para recursar' : 'ya no figura para recursar'}.`, art);
     } else if (b.dataset.accion === 'quitar-materia') {
       prepararDeshacer(id);
-      cambiarPlan(id, plan[id].filter((x) => x !== n));
+      if (!cambiarPlan(id, plan[id].filter((x) => x !== n))) return;
       confirmarCambio(`Quitaste ${M.nombreCorto(n)} de ${nombreDe(id)}.`, art);
     }
     else if (b.dataset.accion === 'quitar-verano') quitarVerano(id.slice(0, 4));
