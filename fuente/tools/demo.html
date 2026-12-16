@@ -1,0 +1,42 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self' about:; connect-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'">
+<title>Correlativas · Demo privada</title>
+<style>*{box-sizing:border-box}body{margin:0;display:flex;flex-direction:column;height:100dvh;font:14px system-ui;color:#f5efff;background:#201c33}header{display:flex;align-items:center;gap:12px;padding:8px 3vw}strong{margin-right:auto}select,button{padding:7px;border:1px solid #766691;border-radius:9px;font:inherit;color:inherit;background:#332952}iframe{width:100%;flex:1;border:0;background:white}@media(max-width:620px){span{display:none}header{gap:6px;font-size:12px}}</style></head>
+<body><header><strong>Demo <span>· Datos ficticios, se reinician al cerrar</span></strong>
+<select id="vista" aria-label="Propuesta visual"><option value="lila">01 · Lila</option><option value="noche">02 · Grafito</option><option value="papel">03 · Editorial</option></select>
+<button id="reiniciar">Reiniciar</button></header><iframe title="Mis Correlativas" id="app"></iframe>
+<script>
+const paginas=/*PAGINAS*/;
+const mapa=new Map();
+window.almacen={getItem:k=>mapa.get(k)??null,setItem:(k,v)=>mapa.set(k,String(v)),removeItem:k=>mapa.delete(k),key:i=>[...mapa.keys()][i],get length(){return mapa.size}};
+let actual='';
+function inicio(){
+  mapa.clear();
+  const estado={};
+  for(let i=1;i<=18;i++)estado[i]=i<=13?{estado:'aprobada',nota:6+i%5}:{estado:i<17?'regular':'cursando'};
+  mapa.set('corr:v1:estado',JSON.stringify(estado));
+  mapa.set('corr:v1:nombre','"Alex"');
+}
+function abrir(ruta){
+  actual=ruta.split(/[?#]/)[0];
+  if(!(actual in paginas))actual='';
+  const estilo=`<style>
+  .sesion,[data-accion="importar"],[data-accion="exportar"],[data-vista="respaldo"]{display:none!important}
+  html[data-vista=noche] .inicio-resumen{grid-template-columns:1fr}
+  html[data-vista=noche] .inicio-siguientes ul{display:flex;gap:1rem;flex-wrap:wrap}
+  html[data-vista=noche] .inicio-siguientes li{flex:1 1 210px}
+  html[data-vista=noche] .malla-cab{background:var(--sup);border-left:4px solid var(--acento)}
+  html[data-vista=papel]{--f-disp:Georgia,serif;--r:6px;--r-s:4px;--fondo:light-dark(#fcfaf6,#191819)}
+  html[data-vista=papel] .inicio-avance, html[data-vista=papel] .malla-cab{background:none;border:0;border-block:2px solid var(--texto);border-radius:0}
+  html[data-vista=papel] .card{box-shadow:none;border-radius:4px}
+  @media(min-width:800px){html[data-vista=papel] .inicio-siguientes{order:-1}html[data-vista=papel] .inicio-resumen{grid-template-columns:1fr 1.45fr}}
+  </style>`;
+  app.srcdoc=paginas[actual].replace('</head>',estilo+'</head>');
+}
+function elegir(){
+ mapa.set('corr:v1:tema',vista.value==='noche'?'dark':'light');
+ mapa.set('corr:v1:temaColor',JSON.stringify(vista.value==='papel'?'grafito':'violeta'));
+ abrir(actual);
+}
+vista.onchange=elegir;reiniciar.onclick=()=>{inicio();elegir()};inicio();elegir();
+</script></body></html>

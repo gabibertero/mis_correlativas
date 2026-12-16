@@ -11,9 +11,10 @@ async function sesionFalsa(page, datos = {}) {
   await page.addInitScript((datos) => {
     if (sessionStorage.getItem('planificador:iniciado')) return;
     sessionStorage.setItem('planificador:iniciado', '1');
-    sessionStorage.setItem('corr:pulled', '1');
     const user = { id: '00000000-0000-4000-8000-000000000003', aud: 'authenticated', role: 'authenticated', email: 'planificador@example.test' };
     // Vence en años: algunas pruebas fijan el reloj de la página (page.clock) en el futuro.
+    sessionStorage.setItem('corr:pulled', user.id);
+    localStorage.setItem('corr:v1:uid', JSON.stringify(user.id));
     const exp = Math.floor(Date.now() / 1000) + 5 * 365 * 24 * 3600;
     const token = `${btoa(JSON.stringify({ alg: 'HS256', typ: 'JWT' }))}.${btoa(JSON.stringify({ sub: user.id, aud: user.aud, role: user.role, exp }))}.firma-de-prueba`;
     localStorage.setItem('sb-sqxfimanxgrzvjzbnumj-auth-token', JSON.stringify({ access_token: token, refresh_token: 'solo-prueba', expires_at: exp, expires_in: 3600, token_type: 'bearer', user }));

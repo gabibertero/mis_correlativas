@@ -37,10 +37,23 @@ export function leer(clave) {
 }
 let alCambiar = null; // hook para la sincronización en la nube (sync.js)
 export const onCambio = (fn) => { alCambiar = fn; };
-export function guardar(clave, valor) {
-  memoria.set(clave, valor);
-  try { almacen()?.setItem(PREFIJO + clave, JSON.stringify(valor)); } catch { return false; }
+function notificarCambio() {
   try { alCambiar?.(); } catch { /* la nube no debe romper el guardado local */ }
+}
+
+export function guardar(clave, valor) {
+  const a = almacen();
+  if (!a) { memoria.set(clave, valor); return false; }
+  try {
+    a.setItem(PREFIJO + clave, JSON.stringify(valor));
+  } catch {
+    // Si tampoco se puede leer, la visita sigue en memoria. Si sólo falta cuota,
+    // conservar la versión anterior para que otro guardado no suba datos fallidos.
+    try { a.getItem(PREFIJO + clave); } catch { memoria.set(clave, valor); }
+    return false;
+  }
+  memoria.set(clave, valor);
+  notificarCambio();
   return true;
 }
 
@@ -52,7 +65,37 @@ export function limpiarLocal() {
     const claves = [];
     for (let i = 0; i < (a?.length ?? 0); i++) claves.push(a.key(i));
     for (const k of claves) if (k.startsWith(PREFIJO) && k !== `${PREFIJO}tema`) a.removeItem(k);
-  } catch { /* bloqueado: nada que limpiar */ }
+    return true;
+  } catch { return false; }
+}
+
+// Copia de cambios sin confirmar. Permanece aislada si otra cuenta ocupa las claves v1.
+export const leerPendiente = (id) => almacen()?.getItem('corr:pendiente:' + id);
+export function conservarPendiente(id, copia) {
+  almacen()?.setItem('corr:pendiente:' + id, copia);
+}
+export function quitarPendiente(id, copia) {
+  if (leerPendiente(id) === copia) almacen()?.removeItem('corr:pendiente:' + id);
+}
+
+/** Conserva las claves antiguas sin dueño antes de abrir una cuenta. Nunca se sincronizan. */
+export function resguardarSinCuenta() {
+  const a = almacen();
+  if (!a) throw new Error('No se puede acceder al almacenamiento local.');
+  if (leer('uid') != null) return false;
+  const copia = {};
+  for (let i = 0; i < a.length; i++) {
+    const k = a.key(i);
+    if (k?.startsWith(PREFIJO) && k !== PREFIJO + 'tema') copia[k] = a.getItem(k);
+  }
+  if (!Object.keys(copia).length) return false;
+  const clave = 'corr:resguardo-sin-uid';
+  const texto = JSON.stringify(copia);
+  const previo = a.getItem(clave);
+  if (previo != null && previo !== texto) throw new Error('Ya existe otro respaldo local.');
+  a.setItem(clave, texto); // si falla por cuota, interrumpir antes de limpiar
+  if (a.getItem(clave) !== texto) throw new Error('No se pudo verificar el respaldo local.');
+  return true;
 }
 
 const esObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
@@ -191,8 +234,36 @@ export function validarImport(texto) {
   if (Object.keys(j.estado).length && !Object.keys(estado).length) return { ok: false, error: 'Ninguna materia del archivo es válida.' };
   return { ok: true, datos: { estado, plan: limpiarPlan(j.plan), recursar: limpiarRecursar(j.recursar), fechas: limpiarFechas(j.fechas), finales: limpiarFinales(j.finales), electivas: limpiarElectivas(j.electivas), licenciatura: limpiarLicenciatura(j.licenciatura), opcionesPlan: limpiarOpcionesPlan(j.opcionesPlan), nombre: limpiarNombre(j.nombre), temaColor: limpiarTemaColor(j.temaColor), temaModo: limpiarTemaModo(j.temaModo) } };
 }
-export function aplicarImport({ estado, plan, recursar = [], fechas, finales = {}, electivas, licenciatura = null, opcionesPlan = {}, nombre = '', temaColor = 'verde', temaModo = null }) {
-  guardarEstado(estado); guardarPlan(plan); guardarRecursar(recursar); guardarFechas(fechas); guardarFinales(finales); guardarElectivas(electivas);
-  guardarLicenciatura(licenciatura); guardarOpcionesPlan(opcionesPlan);
-  guardarNombre(nombre); guardarTemaColor(temaColor); guardarTemaModo(temaModo);
+/** Importar como un único cambio. Ante falta de cuota, deshacer sólo las escrituras completadas. */
+export function aplicarImport({ estado = {}, plan = {}, recursar = [], fechas = {}, finales = {}, electivas = {}, licenciatura, opcionesPlan, nombre, temaColor, temaModo }) {
+  const a = almacen();
+  if (!a) return false;
+  const valores = {
+    estado, plan, recursar, fechas, finales, electivas,
+    licenciatura: limpiarLicenciatura(licenciatura), opcionesPlan: limpiarOpcionesPlan(opcionesPlan),
+    nombre: limpiarNombre(nombre), temaColor: limpiarTemaColor(temaColor), temaModo: limpiarTemaModo(temaModo),
+  };
+  const escritos = [];
+  try {
+    for (const [clave, valor] of Object.entries(valores)) {
+      const k = PREFIJO + clave;
+      const previo = a.getItem(k);
+      const texto = JSON.stringify(valor);
+      if (previo === texto) continue;
+      a.setItem(k, texto);
+      escritos.push([k, previo]);
+    }
+  } catch {
+    // En orden inverso, cada paso vuelve a una distribución que entraba en la cuota.
+    for (const [k, previo] of escritos.reverse()) {
+      try {
+        if (previo == null) a.removeItem(k);
+        else a.setItem(k, previo);
+      } catch { /* si se revocó el acceso, intentar restaurar las demás claves */ }
+    }
+    return false;
+  }
+  for (const [clave, valor] of Object.entries(valores)) memoria.set(clave, valor);
+  notificarCambio();
+  return true;
 }

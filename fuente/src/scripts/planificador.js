@@ -43,6 +43,48 @@ const periodosActivos = () => ids.filter((id) => !M.esVerano(id) || M.veranoActi
 let visibles = CUATRIS_VISIBLES;
 const decir = (t) => { const a = $('[data-estado-plan]'); if (a) a.textContent = t; };
 const guardarOpciones = () => guardarOpcionesPlan(opciones);
+const botonDeshacer = $('[data-herramientas] [data-deshacer-plan]');
+let anterior;
+
+function prepararDeshacer(id) {
+  anterior = { plan: { ...plan }, opciones: structuredClone(opciones), recursar: [...recursar], visibles, id };
+  botonDeshacer.hidden = false;
+  for (const aviso of $$('[data-respuesta-plan]')) aviso.hidden = true;
+}
+
+function confirmarCambio(texto, art) {
+  if (art && $('[data-avisos]', art).childElementCount) texto += ' Revisá los avisos del período.';
+  decir(texto);
+  if (!art) return;
+  const aviso = $('[data-respuesta-plan]', art);
+  $('[data-texto-plan]', aviso).textContent = texto;
+  aviso.hidden = false;
+}
+
+function deshacerCambio() {
+  if (!anterior) return;
+  const copia = anterior;
+  anterior = undefined;
+  const cambioPlan = Object.keys(plan).some((id) => plan[id] !== copia.plan[id]);
+  const cambioOpciones = JSON.stringify(opciones) !== JSON.stringify(copia.opciones);
+  const cambioRecursar = recursar.size !== copia.recursar.length || copia.recursar.some((n) => !recursar.has(n));
+  Object.assign(plan, copia.plan);
+  Object.assign(opciones, copia.opciones);
+  visibles = copia.visibles;
+  recursar.clear();
+  for (const n of copia.recursar) recursar.add(n);
+  if (cambioPlan) guardarPlan(plan);
+  if (cambioRecursar) guardarMarcas();
+  if (cambioOpciones) guardarOpciones();
+  pintarOpciones(); pintarCuatris();
+  botonDeshacer.hidden = true;
+  for (const aviso of $$('[data-respuesta-plan]')) aviso.hidden = true;
+  decir('Último cambio deshecho. Recuperaste el plan anterior.');
+  const origen = arts.find((art) => art.dataset.cuatri === copia.id && !art.hidden);
+  (origen ? $('[data-campo="materia"]', origen) : $('[data-accion="proponer-plan"]')).focus();
+}
+
+for (const b of $$('[data-deshacer-plan]')) b.addEventListener('click', deshacerCambio);
 
 const SIN_DEUDA = { reg: [], aprob: [] };
 /** «Para cursar · Regular: … · Final aprobado: …», con lo que debés resaltado (mark.deuda). */
@@ -65,7 +107,10 @@ function filaMateriaPlan(n, i, proyDeuda) {
   // Solo para cursados futuros (no lo que ya cursás o tenés regular sin recursar).
   const deudas = proyDeuda && (M.sinCursar(M.estadoDe(est, n)) || rec) ? M.deudasDe(est, proyDeuda, n) : SIN_DEUDA;
   const debe = deudas.reg.length + deudas.aprob.length > 0;
-  const activos = periodosActivos(); const pos = activos.indexOf(ids[i]);
+  const activos = periodosActivos();
+  const selectorPeriodo = el('select', { 'aria-label': `Mover ${M.nombreCorto(n)} a otro período`, dataset: { destinoPlan: '', materia: n } },
+    el('option', { value: '' }, 'Elegí un período…'),
+    ...activos.filter((id) => id !== ids[i]).map((id) => el('option', { value: id }, nombreDe(id))));
   const resultado = opciones.resultados[n] ?? opciones.resultado;
   const resultadoSelect = el('select', { dataset: { resultadoPlan: '', materia: n }, 'aria-label': `Resultado previsto de ${M.nombreCorto(n)}` },
     el('option', { value: 'regular' }, 'Solo regularizar'), el('option', { value: 'aprobada' }, 'Aprobar final / directa'));
@@ -82,13 +127,13 @@ function filaMateriaPlan(n, i, proyDeuda) {
       textoRequisitos(n, deudas),
       m.licenciatura && m.licenciatura !== licenciatura ? el('small', { class: 'contra-cuatri' }, 'Materia de otra licenciatura: no suma créditos a la selección actual.') : null,
       rec ? el('small', { class: 'marca-recursar', dataset: { marca: 'recursar' } }, 'Recursar') : null),
-    chip(M.estadoDe(est, n)),
+    el('span', { class: 'estado-real-plan' }, 'Hoy', chip(M.estadoDe(est, n))),
     el('button', { type: 'button', class: 'toggle-recursar', 'aria-pressed': String(rec), 'aria-label': `Recursar ${M.nombreCorto(n)}`, dataset: { accion: 'recursar', materia: n } }, 'Recursar'),
+    el('label', { class: 'resultado-plan' }, 'Resultado previsto al terminar el cursado', resultadoSelect),
     el('span', { class: 'mover' },
-      el('button', { type: 'button', class: 'paso-mover', disabled: pos <= 0, 'aria-label': `Mover ${M.nombreCorto(n)} al período anterior`, dataset: { accion: 'mover-anterior', materia: n } }, 'Anterior'),
-      el('button', { type: 'button', class: 'paso-mover', disabled: pos >= activos.length - 1, 'aria-label': `Mover ${M.nombreCorto(n)} al período siguiente`, dataset: { accion: 'mover-siguiente', materia: n } }, 'Siguiente'),
-      el('button', { type: 'button', class: 'quitar', 'aria-label': `Quitar ${M.nombreCorto(n)} de ${nombreDe(ids[i])}`, dataset: { accion: 'quitar-materia', materia: n } }, 'Quitar')),
-    el('label', { class: 'resultado-plan' }, 'Resultado previsto al terminar el cursado', resultadoSelect));
+      el('label', {}, 'Cambiar de período', selectorPeriodo),
+      el('button', { type: 'button', disabled: true, 'aria-label': `Mover ${M.nombreCorto(n)}`, dataset: { accion: 'mover-materia', materia: n } }, 'Mover'),
+      el('button', { type: 'button', class: 'quitar', 'aria-label': `Quitar ${M.nombreCorto(n)} de ${nombreDe(ids[i])}`, dataset: { accion: 'quitar-materia', materia: n } }, 'Quitar')));
 }
 
 const BASICAS_VERANO = new Set(M.ofertaVerano({}));
@@ -153,7 +198,7 @@ function pintarCuatris() {
     crP.textContent = crPeriodo ? `+${crPeriodo} créditos electivos en este período, si aprobás sus electivas.` : '';
     const avisos = M.avisosCuatri(est, plan, ids, i, limite, recursar, opciones);
     if (ns.some((n) => itemDe(n).licenciatura && itemDe(n).licenciatura !== licenciatura)) avisos.push('Este período conserva materias de una licenciatura que no está elegida; no suman créditos al trayecto actual.');
-    const ul = $('[data-avisos]', art); ul.setAttribute('role', 'status');
+    const ul = $('[data-avisos]', art);
     ul.replaceChildren(...avisos.map((t) => el('li', {}, t)));
     const ofrecida = (n) => !verano || oferta.has(n);
     const materias = MATERIAS.filter((m) => !usadas.has(m.n) && ofrecida(m.n) && (M.sinCursar(M.estadoDe(est, m.n)) || M.estadoDe(est, m.n) === 'cursando'));
@@ -218,62 +263,115 @@ function pintarCreditos() {
 }
 
 function cambiarPlan(id, ns) {
-  plan[id] = ns; guardarPlan(plan); guardarMarcas(); pintarCuatris();
+  const previo = plan[id];
+  plan[id] = ns;
+  if (!guardarPlan(plan)) {
+    plan[id] = previo;
+    recursar.clear();
+    for (const n of anterior.recursar) recursar.add(n);
+    anterior = undefined; botonDeshacer.hidden = true;
+    pintarCuatris();
+    decir('No se pudo guardar el cambio. Revisá el espacio disponible.');
+    return false;
+  }
+  guardarMarcas(); pintarCuatris();
   $(`[data-cuatri="${id}"] [data-campo="materia"]`).focus();
+  return true;
 }
+// El desplazamiento se limita a una tarjeta. No atravesar otras columnas en móvil.
+function llegada(n, id, origen) {
+  const fila = $(`[data-cuatri="${id}"] li[draggable][data-materia="${n}"]`);
+  if (!fila?.animate || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const fin = fila.getBoundingClientRect();
+  const dx = origen ? Math.sign(origen.x - fin.x) * 24 : 0;
+  const dy = origen ? Math.sign(origen.y - fin.y) * 12 : 8;
+  fila.animate([
+    { transform: `translate(${dx}px,${dy}px) scale(.98)`, opacity:.65 },
+    { transform: 'none', opacity:1, offset:.65, backgroundColor:'var(--acento-suave)' },
+    { transform:'none', opacity:1, backgroundColor:'var(--sup2)' }
+  ], { duration:360, easing:'cubic-bezier(.2,.75,.3,1)' });
+}
+
 function mover(n, desde, hacia) {
   if (desde === hacia || !plan[desde]?.includes(n) || !plan[hacia]) return false;
+  const origen = $(`[data-cuatri="${desde}"] li[draggable][data-materia="${n}"]`)?.getBoundingClientRect();
+  prepararDeshacer(desde);
   plan[desde] = plan[desde].filter((x) => x !== n); plan[hacia] = [...plan[hacia], n];
   visibles = Math.max(visibles, periodosActivos().indexOf(hacia) + 1);
-  guardarPlan(plan); pintarCuatris();
-  const av = M.avisosCuatri(est, plan, ids, ids.indexOf(hacia), HS_LIMITE, recursar, opciones).length;
-  decir(`Moviste ${M.nombreCorto(n)} a ${nombreDe(hacia)}.${av ? ` Revisá los ${av} avisos del período.` : ' Sin avisos de correlativas.'}`);
+  if (!guardarPlan(plan)) {
+    plan[desde] = anterior.plan[desde]; plan[hacia] = anterior.plan[hacia];
+    visibles = anterior.visibles;
+    anterior = undefined; botonDeshacer.hidden = true;
+    pintarCuatris();
+    decir('No se pudo guardar el cambio. Revisá el espacio disponible.');
+    return false;
+  }
+  pintarCuatris();
+  llegada(n, hacia, origen);
+  confirmarCambio(`Moviste ${M.nombreCorto(n)} a ${nombreDe(hacia)}.`, arts[ids.indexOf(hacia)]);
   return true;
 }
 
 arts.forEach((art) => {
   const id = art.dataset.cuatri;
   $('[data-agregar]', art).hidden = false;
-  $('[data-accion="agregar-materia"]', art).addEventListener('click', () => {
+  $('[data-agregar]', art).addEventListener('submit', (ev) => {
+    ev.preventDefault();
     const select = $('[data-campo="materia"]', art); const n = clave(select.value);
     if (!n) return;
+    prepararDeshacer(id);
     if (select.selectedOptions[0]?.dataset.recursar === 'si') recursar.add(n);
-    cambiarPlan(id, [...plan[id], n]);
+    if (!cambiarPlan(id, [...plan[id], n])) return;
+    llegada(n, id);
+    confirmarCambio(`Agregaste ${M.nombreCorto(n)} a ${nombreDe(id)}.`, art);
   });
   art.addEventListener('change', (ev) => {
+    if (ev.target.matches('[data-destino-plan]')) {
+      $('[data-accion="mover-materia"]', ev.target.closest('li')).disabled = !ev.target.value;
+      return;
+    }
     const select = ev.target.closest('[data-resultado-plan]'); if (!select) return;
+    prepararDeshacer(id);
     opciones.resultados[select.dataset.materia] = select.value;
     guardarOpciones(); pintarCuatris();
-    decir('Resultado previsto actualizado. Los estados reales no cambiaron.');
+    $(`[data-resultado-plan][data-materia="${select.dataset.materia}"]`, art)?.focus();
+    confirmarCambio(`Actualizaste el resultado previsto de ${M.nombreCorto(clave(select.dataset.materia))}.`, art);
   });
   art.addEventListener('click', (ev) => {
     const b = ev.target.closest('[data-accion]'); if (!b) return;
     const n = clave(b.dataset.materia ?? '');
     if (b.dataset.accion === 'recursar') {
+      prepararDeshacer(id);
       if (recursar.has(n)) recursar.delete(n); else recursar.add(n);
       guardarMarcas(); pintarCuatris();
       $(`[data-cuatri="${id}"] [data-accion="recursar"][data-materia="${n}"]`)?.focus();
-    } else if (b.dataset.accion === 'quitar-materia') cambiarPlan(id, plan[id].filter((x) => x !== n));
+      confirmarCambio(`${M.nombreCorto(n)} ${recursar.has(n) ? 'quedó marcada para recursar' : 'ya no figura para recursar'}.`, art);
+    } else if (b.dataset.accion === 'quitar-materia') {
+      prepararDeshacer(id);
+      if (!cambiarPlan(id, plan[id].filter((x) => x !== n))) return;
+      confirmarCambio(`Quitaste ${M.nombreCorto(n)} de ${nombreDe(id)}.`, art);
+    }
     else if (b.dataset.accion === 'quitar-verano') quitarVerano(id.slice(0, 4));
     else if (b.dataset.accion === 'confirmar-verano-extra') {
       const anio = id.slice(0, 4); const sel = $('[data-verano-extra]', art); const m = Number(sel.value);
       if (!m || extrasDeAnio(anio).includes(m)) return;
+      prepararDeshacer(id);
       opciones.veranoExtrasPorAnio[anio] = [...extrasDeAnio(anio), m];
       guardarOpciones(); pintarOpciones(); pintarCuatris();
       decir(`Confirmaste ${M.nombreCorto(m)} para febrero ${anio}. Solo vale para ese año.`);
       $('[data-verano-extra]', art).focus();
     } else if (b.dataset.accion === 'quitar-oferta') {
       const anio = id.slice(0, 4);
+      prepararDeshacer(id);
       opciones.veranoExtrasPorAnio[anio] = extrasDeAnio(anio).filter((x) => x !== n);
       if (anio === '2027') opciones.veranoExtras = opciones.veranoExtras.filter((x) => x !== n);
       guardarOpciones(); pintarOpciones(); pintarCuatris();
       decir(`Quitaste la oferta de ${M.nombreCorto(n)} para febrero ${anio}.`);
       $('[data-verano-extra]', art).focus();
     }
-    else if (b.dataset.accion === 'mover-anterior' || b.dataset.accion === 'mover-siguiente') {
-      const activos = periodosActivos(); const pos = activos.indexOf(id);
-      const hacia = activos[pos + (b.dataset.accion === 'mover-anterior' ? -1 : 1)];
-      if (hacia && mover(n, id, hacia)) $(`[data-cuatri="${hacia}"] [data-accion="quitar-materia"][data-materia="${n}"]`)?.focus();
+    else if (b.dataset.accion === 'mover-materia') {
+      const hacia = $('[data-destino-plan]', b.closest('li')).value;
+      if (hacia && mover(n, id, hacia)) $(`[data-cuatri="${hacia}"] [data-destino-plan][data-materia="${n}"]`)?.focus();
     }
   });
   art.addEventListener('dragstart', (ev) => {
@@ -294,6 +392,7 @@ $('[data-herramientas]').hidden = false;
 function quitarVerano(anio) {
   const id = `${anio}-VER`; const ns = plan[id] ?? [];
   if (ns.length && !confirm(`Febrero ${anio} tiene ${ns.length === 1 ? '1 materia' : `${ns.length} materias`} (${ns.map(M.nombreCorto).join(', ')}). Si quitás el intensivo, salen del plan. ¿Seguimos?`)) { decir('No se quitó el intensivo.'); return; }
+  prepararDeshacer(id);
   plan[id] = []; opciones.veranos = opciones.veranos.filter((a) => a !== anio);
   guardarPlan(plan); guardarMarcas(); guardarOpciones(); pintarOpciones(); pintarCuatris();
   decir(`Quitaste el intensivo de febrero ${anio}.${ns.length ? ' Sus materias salieron del plan.' : ''}`);
@@ -301,6 +400,7 @@ function quitarVerano(anio) {
 }
 $('[data-accion="sumar-verano"]').addEventListener('click', () => {
   const anio = $('[data-verano-sumar-anio]').value; if (!anio || opciones.veranos.includes(anio)) return;
+  prepararDeshacer(`${anio}-VER`);
   opciones.veranos = [...opciones.veranos, anio].sort();
   guardarOpciones();
   const rango = periodosActivos().indexOf(`${anio}-VER`);
@@ -315,6 +415,7 @@ $('[data-veranos-activos]').addEventListener('click', (ev) => {
 });
 $('[data-finales-previstos]').addEventListener('change', (ev) => {
   if (!ev.target.matches('[data-final-previsto]')) return;
+  prepararDeshacer();
   opciones.finalesPrevistos = $$('[data-final-previsto]:checked').map((input) => clave(input.value));
   guardarOpciones(); pintarCuatris();
   decir('Se actualizó la proyección de finales; el motor verificará sus requisitos antes de darlos por aprobados.');
@@ -332,6 +433,7 @@ $('[data-accion="sumar-cuatri"]').addEventListener('click', () => {
 });
 $('[data-accion="proponer-plan"]').addEventListener('click', () => {
   if (ids.slice(1).some((id) => plan[id].length) && !confirm('Esto reemplaza los períodos futuros de tu plan. Conserva el cursado del primer período. ¿Seguimos?')) { decir('Propuesta cancelada.'); return; }
+  prepararDeshacer();
   const r = M.proponerPlan(est, periodosActivos(), { ...opciones, hsLimite: HS_LIMITE, fijo: plan[ids[0]] });
   for (const id of ids) plan[id] = r.plan[id] ?? [];
   guardarPlan(plan); guardarMarcas(); visibles = CUATRIS_VISIBLES; pintarCuatris();

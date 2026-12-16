@@ -63,7 +63,6 @@ function pintar() {
     paso.dataset.total = r.total;
     $('[data-paso-cantidad]', paso).textContent = `${n} de ${r.total} materias`;
   }
-  $('[data-kpi-texto="aprobadas"]').textContent = r.aprobadas;
   $('[data-anillo-resumen]').textContent = `${r.aprobadas} de ${r.total} materias`;
   const anillo = $('[data-anillo]');
   anillo.setAttribute('aria-label', `Avance de la carrera: ${r.pct} por ciento`);
@@ -93,7 +92,9 @@ function pintar() {
   }
 
   // Qué puedo hacer ahora
-  reemplazarLista($('[data-lista="cursar"]'), M.habilitadas(est).map((n) => filaMateria(n)), 'Nada habilitado por ahora.');
+  const habilitadas = M.habilitadas(est);
+  $('[data-siguiente-cursar]').textContent = plural(habilitadas.length, 'materia habilitada', 'materias habilitadas');
+  reemplazarLista($('[data-lista="cursar"]'), habilitadas.map((n) => filaMateria(n)), 'Nada habilitado por ahora.');
   reemplazarLista($('[data-lista="finales"]'), rend.map((n) => filaMateria(n)), 'Ningún final habilitado por ahora.');
   reemplazarLista($('[data-lista="destraba"]'), M.masDestraban(est).map(({ n, impacto }) => filaMateria(n, `${impacto} dependencias potenciales · revisá si exigen regularidad o aprobación en la malla`)), 'Todo aprobado.');
 
@@ -147,7 +148,7 @@ bExp.addEventListener('click', () => {
   const a = el('a', { href: url, download: `correlativas-${new Date().toISOString().slice(0, 10)}.json` });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  decir('Listo: se descargó tu respaldo.');
+  decir('Descarga solicitada. Verificá el archivo en Descargas.');
 });
 bImp.addEventListener('click', () => archivo.click());
 archivo.addEventListener('change', async () => {
@@ -156,8 +157,9 @@ archivo.addEventListener('change', async () => {
   let v;
   try { v = validarImport(await f.text()); } catch { v = { ok: false, error: 'No se pudo leer el archivo.' }; }
   if (!v.ok) { decir(`No se importó: ${v.error}`); return; }
-  if (!confirm('Esto reemplaza el estado que tenés guardado en este navegador. ¿Seguimos?')) { decir('Importación cancelada.'); return; }
-  aplicarImport(v.datos);
+  const resumen = d => `${Object.keys(d.estado).length} materias con estado, ${Object.keys(d.finales).length} fechas de final y ${Object.keys(d.electivas).length} electivas`;
+  if (!confirm(`Actual · ${resumen(armarExport())}\nRespaldo · ${resumen(v.datos)}\n\nSe reemplazarán tu progreso, planificación y preferencias. El cambio se sincronizará con tu cuenta. ¿Importar?`)) { decir('Importación cancelada.'); return; }
+  if (!aplicarImport(v.datos)) { decir('No se importó el respaldo. Verificá el espacio del navegador.'); return; }
   pintar();
   decir(`Listo: se importó el respaldo (${Object.keys(v.datos.estado).length} materias con estado).`);
 });

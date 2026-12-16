@@ -6,6 +6,7 @@ import '@fontsource/instrument-sans/latin-700.css';
 import '@fontsource/bricolage-grotesque/latin-700.css';
 import '@fontsource/bricolage-grotesque/latin-800.css';
 import '../styles/global.css';
+import '../styles/identidad.css';
 
 const { titulo, descripcion = 'Tu avance en Ingeniería en Sistemas (Plan 2023, UTN FRC): malla de correlativas, simulador, planificador y electivas.' } = Astro.props;
 const base = import.meta.env.BASE_URL;
@@ -38,8 +39,8 @@ const esActual = (href) => (href === base ? actual === base || actual === `${bas
     <title>{titulo} · Correlativas</title>
     <meta name="description" content={descripcion} />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#f0f6f2" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0a120e" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f7f7fb" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#121218" media="(prefers-color-scheme: dark)" />
     <link rel="icon" type="image/svg+xml" href={`${base}favicon.svg`} />
     <link rel="apple-touch-icon" href={`${base}apple-touch-icon.png`} />
     <script is:inline>
@@ -79,6 +80,7 @@ const esActual = (href) => (href === base ? actual === base || actual === `${bas
       </div>
     </header>
     <dialog class="dlg-sesion" data-sesion-dialogo aria-labelledby="dlg-titulo">
+      <div class="firma"><img width="34" height="34" alt="" src={`${base}favicon.svg`} />Correlativas</div>
       <h2 id="dlg-titulo" data-titulo>Entrar</h2>
       <div data-vista="form">
         <p class="suave">Con tu cuenta el progreso se guarda en la nube y lo ves en cualquier dispositivo.</p>
@@ -91,6 +93,7 @@ const esActual = (href) => (href === base ? actual === base || actual === `${bas
       </div>
       <div data-vista="cuenta" hidden>
         <p>Sesión iniciada como <strong data-mail></strong>.</p>
+        <p class="sync-indicador" aria-live="polite" data-sync>Consultando tu progreso…</p>
         <div class="cuenta-campos">
           <label>Nombre<input type="text" data-perfil-nombre maxlength="40" placeholder="Tu nombre" autocomplete="given-name" /></label>
           <fieldset class="tema-color">
@@ -113,6 +116,7 @@ const esActual = (href) => (href === base ? actual === base || actual === `${bas
       <p role="status" class="dlg-aviso"></p>
       <button type="button" class="dlg-x" data-cerrar aria-label="Cerrar">×</button>
     </dialog>
+    <p class="sync-alerta" role="alert" hidden data-sync-alerta>No se confirmó la sincronización. Conservá esta pestaña y exportá un respaldo desde Inicio antes de seguir.</p>
     <main id="contenido"><slot /></main>
     <footer class="pie">
       <div class="pie-in">
@@ -124,6 +128,7 @@ const esActual = (href) => (href === base ? actual === base || actual === `${bas
     <script>
       import '../scripts/ui.js';
       import '../scripts/reveal.js';
+      import '../scripts/estado-nube.js';
       import '../scripts/auth.js';
     </script>
     <script>
@@ -153,17 +158,17 @@ const esActual = (href) => (href === base ? actual === base || actual === `${bas
 <style is:global>
   /* Gate de login: con JS, el contenido está oculto hasta que auth.js confirma la sesión (data-sesion="si"). Sin JS se ve todo. */
   .js body:not([data-sesion="si"]) main { display: none; }
-  /* Gate (sin sesión): solo el login centrado sobre el verde del logo; sin footer, nav ni botón Entrar. Card siempre clara. */
-  body[data-sesion="no"] { background: var(--marca); padding-bottom: 0; }
+  /* Gate (sin sesión): formulario centrado, sin navegación académica. */
+  body[data-sesion="no"] { background: radial-gradient(ellipse at top, var(--acento-suave), var(--fondo) 75%); min-height:100dvh; padding-bottom:0; }
   body[data-sesion="no"] .pie, body[data-sesion="no"] .sitio nav, body[data-sesion="no"] .sesion, body[data-sesion="no"] .dlg-x { display: none; }
   body[data-sesion="no"] .sitio { background: transparent; border-bottom: 0; backdrop-filter: none; }
-  body[data-sesion="no"] .sitio .marca, body[data-sesion="no"] .sitio .tema { color: #0f1f17; }
-  body[data-sesion="no"] .sitio .tema { background: rgb(255 255 255 / .45); border-color: rgb(15 31 23 / .35); }
+  body[data-sesion="no"] .sitio .marca, body[data-sesion="no"] .sitio .tema { color: var(--texto); }
+  body[data-sesion="no"] .sitio .tema { background:var(--sup); border-color:var(--borde); }
   body[data-sesion="no"] .sitio .tema { margin-left: auto; }
-  body[data-sesion="no"] .marca img { background: #0f1f17; padding: 3px; }
+  body[data-sesion="no"] .marca img { background: transparent; }
   /* En el gate sobra lugar (no hay nav): la marca siempre con texto, aunque en PC angosta se compacte */
   body[data-sesion="no"] .marca-txt { position: static; width: auto; height: auto; overflow: visible; clip-path: none; }
-  body[data-sesion="no"] .dlg-sesion { color-scheme: light; }
+  body[data-sesion="no"] .dlg-sesion { color-scheme: inherit; box-shadow: 0 24px 80px #221a471c; }
   body[data-sesion="no"] .dlg-sesion::backdrop { background: transparent; }
   .sesion { flex: none; max-width: 11rem; }
   .sesion svg { width: 20px; height: 20px; flex: none; }

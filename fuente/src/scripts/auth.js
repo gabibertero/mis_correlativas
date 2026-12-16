@@ -1,7 +1,7 @@
 // Login con Supabase: botón en el header + <dialog> (ambos viven en Layout). Sincroniza vía lib/sync.js.
-import { limpiarLocal, cargarNombre, guardarNombre, cargarTemaColor, guardarTemaColor, cargarTemaModo } from '../lib/progreso.js';
+import { leer, leerPendiente, quitarPendiente, limpiarLocal, cargarNombre, guardarNombre, cargarTemaColor, guardarTemaColor, cargarTemaModo } from '../lib/progreso.js';
 import { supabase } from '../lib/supabase.js';
-import { pull, habilitarPush } from '../lib/sync.js';
+import { pull, habilitarPush, enviar as guardarPendientes } from '../lib/sync.js';
 
 const BANDERA = 'corr:pulled'; // sessionStorage: una sola bajada por sesión del navegador, evita bucles de recarga
 const $ = (s) => document.querySelector(s);
@@ -32,6 +32,15 @@ function iniciar() {
   const clave = form.elements.password;
   let registro = false;
   let sesion = null;
+  let turno = 0;
+  let falloLectura = false;
+  let propietarioVista = leer('uid');
+  const lista = () => sesion && document.body.dataset.sesion === 'si' && leer('uid') === sesion.user.id;
+  const reintentar = document.createElement('button');
+  reintentar.type = 'button';
+  reintentar.textContent = 'Reintentar';
+  reintentar.hidden = true;
+  aviso.after(reintentar);
   const raiz = document.documentElement;
   const nombreIn = dlg.querySelector('[data-perfil-nombre]');
   const radios = [...dlg.querySelectorAll('[data-tema-opcion]')];
@@ -75,29 +84,50 @@ function iniciar() {
     dlg.querySelector('[data-cerrar]').hidden = !sesion;
     if (!sesion && !dlg.open) { aviso.textContent = ''; dlg.showModal(); }
   };
-  const sincronizar = async () => {
-    if (!sesion) return;
-    if (sessionStorage.getItem(BANDERA)) return habilitarPush(); // ya se bajó en esta sesión (otra página)
+  const sincronizar = async (t) => {
+    if (!sesion || t !== turno) return;
+    falloLectura = false;
+    reintentar.hidden = true;
+    aviso.textContent = '';
+    const id = sesion.user.id;
     try {
-      const cambio = await pull();
-      sessionStorage.setItem(BANDERA, '1'); // solo tras una bajada exitosa; si falló, se reintenta
-      if (cambio) location.reload(); // la bandera ya está: la próxima carga no vuelve a bajar
-    } catch { /* sin red o error: no se sube nada hasta lograr bajar */ }
+      let bandera;
+      try { bandera = sessionStorage.getItem(BANDERA); } catch { /* sin caché */ }
+      const cambio = bandera === id && habilitarPush() ? false : await pull();
+      if (t !== turno || leer('uid') !== id) return;
+      try { sessionStorage.setItem(BANDERA, id); } catch { /* se volverá a leer */ }
+      // Los scripts de cada página ya pudieron renderizar con los datos anteriores.
+      if (cambio || (propietarioVista != null && propietarioVista !== id)) return location.reload();
+      propietarioVista = id;
+      dlg.querySelector('.cuenta-campos').hidden = false;
+      dlg.querySelector('[data-perfil-guardar]').hidden = false;
+      pintarSesion();
+      if (dlg.open) dlg.close();
+    } catch {
+      if (t !== turno) return;
+      falloLectura = true;
+      dispatchEvent(new CustomEvent('corr:sync', { detail: 'error' }));
+      aviso.textContent = 'No se pudo cargar tu progreso. Revisá la conexión y el espacio disponible.';
+      reintentar.hidden = false;
+      if (!dlg.open) dlg.showModal();
+    }
   };
+  reintentar.addEventListener('click', () => dispatchEvent(new Event('corr:reintentar')));
+  addEventListener('corr:reintentar', () => { if (falloLectura) sincronizar(turno); });
 
   btn.hidden = false;
   pintarModo();
   btn.addEventListener('click', () => { aviso.textContent = ''; dlg.showModal(); (sesion ? dlg.querySelector('[data-salir]') : mail).focus(); });
   dlg.querySelector('[data-cerrar]').addEventListener('click', () => dlg.close());
-  dlg.addEventListener('cancel', (e) => { if (!sesion) e.preventDefault(); }); // Esc no cierra el gate
-  dlg.addEventListener('click', (e) => { if (e.target === dlg && sesion) dlg.close(); }); // click en el fondo
+  dlg.addEventListener('cancel', (e) => { if (!lista()) e.preventDefault(); }); // Esc no cierra el gate
+  dlg.addEventListener('click', (e) => { if (e.target === dlg && lista()) dlg.close(); }); // click en el fondo
   dlg.addEventListener('close', () => { if (!sesion) setTimeout(() => { if (!sesion && !dlg.open) dlg.showModal(); }); }); // gate: si algo lo cierra sin sesión, reaparece
   // Preview en vivo del color; solo se persiste con Guardar. Al cerrar el panel sin guardar se revierte al color guardado.
   radios.forEach((r) => r.addEventListener('change', () => { raiz.dataset.temaColor = r.value; }));
-  dlg.addEventListener('close', () => { if (sesion) pintarPerfil(); });
+  dlg.addEventListener('close', () => { if (lista()) pintarPerfil(); });
   dlg.querySelector('[data-perfil-guardar]').addEventListener('click', () => {
-    guardarNombre(nombreIn.value);
-    guardarTemaColor(radios.find((r) => r.checked)?.value ?? cargarTemaColor());
+    if (!lista()) return;
+    if (!guardarNombre(nombreIn.value) || !guardarTemaColor(radios.find((r) => r.checked)?.value ?? cargarTemaColor())) { aviso.textContent = 'No se pudo guardar todo el perfil. Revisá el espacio disponible.'; return; }
     pintarPerfil(); // header (nombre en vez del mail) y saludo del Home; sin reload para no cortar el push de 1 s
     dlg.close();
   });
@@ -112,21 +142,60 @@ function iniciar() {
       const { data, error } = registro ? await supabase.auth.signUp(cred) : await supabase.auth.signInWithPassword(cred);
       if (error) throw error;
       if (!data.session) throw new Error('Confirmá el mail para entrar.'); // solo si Confirm email sigue prendido
-      sessionStorage.removeItem(BANDERA);
       clave.value = '';
-      dlg.close();
     } catch (err) {
       aviso.textContent = traducir(err);
     } finally { enviar.disabled = false; }
   });
 
   dlg.querySelector('[data-salir]').addEventListener('click', async () => {
-    await supabase.auth.signOut();
-    sessionStorage.removeItem(BANDERA);
-    limpiarLocal();
-    location.reload();
+    const id = sesion?.user.id;
+    if (!id) return;
+    const guardado = await guardarPendientes();
+    if (id !== sesion?.user.id) return;
+    const copia = leerPendiente(id);
+    if ((!guardado || copia) && !confirm('Quedan cambios sin sincronizar. Si salís se perderán. ¿Salir de todos modos?')) return;
+    try {
+      const { error } = await supabase.auth.signOut();
+      if (error) throw error;
+      if (copia) quitarPendiente(id, copia);
+      if (leer('uid') === id) limpiarLocal();
+      location.reload();
+    } catch { aviso.textContent = 'No se pudo cerrar la sesión. Volvé a intentarlo.'; }
   });
 
-  // INITIAL_SESSION (al cargar) y SIGNED_IN (login) pasan por acá; TOKEN_REFRESHED no vuelve a bajar por la bandera.
-  supabase.auth.onAuthStateChange((_, s) => { sesion = s; pintarSesion(); setTimeout(sincronizar); }); // setTimeout: no esperar a supabase dentro del callback (deadlock)
+  // Otra pestaña cambió el dueño de los datos mientras esta página estaba abierta o suspendida.
+  const verificarPropietario = () => {
+    if (document.body.dataset.sesion === 'si' && !lista()) {
+      document.body.dataset.sesion = 'no';
+      location.reload();
+    }
+  };
+  addEventListener('storage', verificarPropietario);
+  addEventListener('pageshow', verificarPropietario);
+
+  supabase.auth.onAuthStateChange((_, s) => {
+    const anterior = sesion?.user.id;
+    sesion = s;
+    if (s && anterior === s.user.id) return; // renovación de la misma sesión
+    const t = ++turno;
+    document.body.dataset.sesion = 'no';
+    falloLectura = false;
+    reintentar.hidden = true;
+    dlg.querySelector('.cuenta-campos').hidden = !!s;
+    dlg.querySelector('[data-perfil-guardar]').hidden = !!s;
+    if (!s) {
+      try { sessionStorage.removeItem(BANDERA); } catch { /* sin caché */ }
+      pintarSesion();
+      return;
+    }
+    if (!dlg.open) dlg.showModal();
+    titulo.textContent = 'Cargando tu progreso';
+    btn.querySelector('[data-texto]').textContent = '';
+    vistaForm.hidden = true;
+    vistaCuenta.hidden = false;
+    dlg.querySelector('[data-mail]').textContent = s.user.email ?? '';
+    dlg.querySelector('[data-cerrar]').hidden = true;
+    setTimeout(() => sincronizar(t)); // no esperar a Supabase dentro de su callback
+  });
 }

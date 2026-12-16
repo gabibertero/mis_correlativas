@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './sesion-local.mjs';
 
 const K = 'corr:v1:';
 const leerLS = (page, k) => page.evaluate(([p, k]) => JSON.parse(localStorage.getItem(p + k) ?? 'null'), [K, k]);

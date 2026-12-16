@@ -1,0 +1,55 @@
+/* Superficies compartidas. El acento elegido en cada cuenta conserva su identidad. */
+:root {
+  --fondo: light-dark(#f7f7fb,#121218);
+  --sup: light-dark(#fff,#1c1c25);
+  --sup2: light-dark(#f3f3f9,#242431);
+  --texto: light-dark(#201f30,#f4f2fc);
+  --suave: light-dark(#5c5c70,#bbb9cd);
+  --borde: light-dark(#e0dfeb,#343443);
+  --borde-fuerte: light-dark(#9291a6,#68677b);
+  --sombra: 0 2px 4px #18123006,0 5px 16px #18123004;
+  --sombra-h: 0 12px 30px #18123013;
+  --e-pendiente: var(--suave); --e-pendiente-bg: var(--sup2);
+  --r: 20px; --r-s: 12px;
+}
+:root:not([data-tema-color]), :root[data-tema-color="violeta"], .tema-op[data-tema-color="violeta"] {
+  --marca: #9369fa; --marca-2: #8052ec; --marca-3: #6440c7;
+  --acento: light-dark(#6740c6,#c5abff); --relleno: light-dark(#7045d4,#ad8aff);
+  --acento-suave: light-dark(#eee9ff,#372b55); --sobre-acento: light-dark(white,#201538);
+  --link: var(--acento);
+}
+:root[data-tema-color] {
+  --marca-2: color-mix(in srgb,var(--marca),var(--texto) 10%);
+  --marca-3: color-mix(in srgb,var(--marca),var(--texto) 28%);
+  --m-ok: color-mix(in srgb,var(--acento) 85%,#181525);
+  --m-ok-2: color-mix(in srgb,var(--m-ok),#151327 12%);
+  --m-ok-borde: var(--acento); --m-ok-t: var(--sobre-acento);
+  --m-rend-bg: var(--acento-suave); --m-rend-t: var(--texto);
+  --m-rend-n: color-mix(in srgb,var(--acento) 15%,var(--sup));
+  --m-rend-borde: color-mix(in srgb,var(--acento) 64%,var(--sup));
+}
+.sitio .marca { letter-spacing:-.045em }
+.sitio .marca img { border-radius: 10px }
+.sitio nav a[aria-current] { view-transition-name: destino; }
+@media (prefers-reduced-motion:no-preference) {
+  @view-transition { navigation: auto; }
+  ::view-transition-group(destino) { animation-duration:.24s; animation-timing-function:var(--suave-ease) }
+  ::view-transition-group(root) { animation-duration:.13s }
+  .tema:active svg { transform:rotate(35deg) scale(.88) }
+  .tema svg, .opcion-lic { transition:transform .18s var(--suave-ease),border-color .18s }
+  .dlg-sesion[open] { animation:aparecer .18s var(--suave-ease) }
+  @keyframes aparecer { from { opacity:0; transform:translateY(6px) scale(.985) } }
+}
+@media (prefers-reduced-motion:reduce) {
+  *, *::before, *::after { scroll-behavior:auto!important; animation-duration:.01ms!important; transition-duration:.01ms!important }
+}
+@media(min-width:901px) {
+  .sitio nav ul { justify-content:center }
+  .sitio nav a { font-size:.875rem; border-radius:12px }
+  .sitio nav a[aria-current] { font-weight:700 }
+}
+.sync-indicador { margin-block: .5rem; font-size:.875rem; color:var(--suave) }
+.sync-alerta { margin:0; padding:.65rem 1rem; text-align:center; color:var(--texto); background:var(--acento-suave); font-weight:600 }
+body[data-sesion="no"] .dlg-sesion .firma { display:flex; align-items:center; gap:.6rem; font:700 1.1rem var(--f-disp); margin-bottom:1.5rem }
+.firma { display:none }
+.opcion-lic[data-elegida="si"] { box-shadow:0 0 0 1px var(--acento); background:var(--acento-suave) }

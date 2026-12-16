@@ -50,7 +50,11 @@ function pintar() {
 }
 
 selector.addEventListener('change', () => {
-  guardarLicenciatura(selector.value || null);
+  if (!guardarLicenciatura(selector.value || null)) {
+    pintar();
+    $('[data-licenciatura-guardada]').textContent = 'No se guardó tu elección. Revisá el espacio disponible.';
+    return;
+  }
   pintar();
   $('[data-licenciatura-guardada]').textContent = selector.value ? 'Elección guardada. Solo las materias nuevas aprobadas de este trayecto aportan créditos. El historial de los demás se conserva.' : 'Sin licenciatura elegida. Se conserva el historial; las materias de otros trayectos no aportan créditos.';
 });
