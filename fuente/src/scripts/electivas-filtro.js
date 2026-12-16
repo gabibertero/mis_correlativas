@@ -32,3 +32,8 @@ $('.filas').addEventListener('change', aplicar);
 document.addEventListener('electivas-pintadas', aplicar);
 barra.hidden = false;
 aplicar();
+$('[data-restablecer]', vacio).addEventListener('click', () => {
+  buscar.value = '';
+  botones.find(b => b.dataset.filtro === 'todas').click();
+  buscar.focus();
+});
