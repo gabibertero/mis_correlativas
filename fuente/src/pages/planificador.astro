@@ -17,14 +17,15 @@ const turnos = [
 ];
 ---
 <Layout titulo="Planificador" descripcion="Planificá cursado, intensivos de febrero y finales con requisitos separados y resultados explícitos.">
-  <header class="cab">
+  <header class="cab cab-plan">
     <p class="eyebrow">Cursado y finales</p>
     <h1>Planificador</h1>
-    <p class="lead">Organizá tus cursados y finales sin dar por aprobada una materia antes de tiempo. Si querés, sumá intensivos de febrero y probá qué cambia al regularizar o aprobar cada materia.</p>
+    <p class="lead">Distribuí materias por período y proyectá qué correlativas podrías cumplir.</p>
+    <p class="alcance-plan"><strong>Tu plan se guarda.</strong> Los resultados previstos son proyecciones. Tu estado académico se actualiza desde la <a href={`${base}malla/`}>Malla</a>.</p>
   </header>
 
   <section aria-labelledby="h-cuatris" data-vista="planificador">
-    <h2 id="h-cuatris" class="sr-only">Períodos de cursado</h2>
+    <h2 id="h-cuatris" class="plan-seccion">Períodos de cursado</h2>
     <div class="herramientas" hidden data-herramientas>
       <button type="button" class="btn-primario" data-accion="proponer-plan">Proponer un plan</button>
       <button type="button" data-accion="sumar-cuatri">Sumar un período</button>
@@ -56,7 +57,8 @@ const turnos = [
         </fieldset>
         <p class="suave">Cada cursado se proyecta como <strong>regularizado</strong>. En su fila podés elegir «Aprobar final / directa» para simular ese resultado. Esto no modifica tus estados reales.</p>
       </div>
-      <details class="ayuda"><summary>Cómo se valida el plan</summary><p class="suave">«Regular» pide cursada aprobada; «Aprobada» pide final o aprobación directa. El plan no convierte todas tus regulares en aprobadas. Las anuales de marzo continúan en el segundo cuatrimestre, y los intensivos se completan en febrero. Las materias que no puedan ubicarse quedan indicadas para que ajustes finales, oferta y carga. Las 36 obligatorias no incluyen los créditos electivos ni la PPS. Las electivas de tu licenciatura elegida se agregan desde su catálogo y las condiciones de dictado aún no publicadas se marcan para confirmar. Arrastrá una materia o usá «Anterior» y «Siguiente» para moverla.</p></details>
+      <details class="ayuda"><summary>Cómo se valida el plan</summary><p class="suave">«Regular» pide cursada aprobada; «Aprobada» pide final o aprobación directa. El plan no convierte todas tus regulares en aprobadas. Las anuales de marzo continúan en el segundo cuatrimestre, y los intensivos se completan en febrero. Las materias que no puedan ubicarse quedan indicadas para que ajustes finales, oferta y carga. Las 36 obligatorias no incluyen los créditos electivos ni la PPS. Las electivas de tu licenciatura elegida se agregan desde su catálogo y las condiciones de dictado aún no publicadas se marcan para confirmar. Para mover una materia, elegí un período en su fila o arrastrala a otra tarjeta.</p></details>
+      <button type="button" class="deshacer-plan" data-deshacer-plan hidden>Deshacer último cambio</button>
       <p class="aviso" data-estado-plan role="status" aria-live="polite"></p>
     </div>
     <ul class="leyenda-plan" aria-label="Referencias de colores del plan">
@@ -72,7 +74,7 @@ const turnos = [
           <article class="cuatri card" style={`--i:${cuatris.indexOf(c) + 1}`} data-cuatri={c.id} data-hs-limite={HS_LIMITE} hidden={c.extra || esVerano(c.id)} data-extra={c.extra ? 'si' : 'no'} data-verano={esVerano(c.id) ? 'si' : 'no'}>
             <header>
               <h3>{c.nombre}</h3>
-              {c.actual && <span class="en-curso">En curso</span>}
+              {c.actual && <span class="en-curso">Período actual</span>}
               {esVerano(c.id) && <button type="button" class="quitar-verano" data-accion="quitar-verano" hidden>Quitar intensivo</button>}
             </header>
             <p class="horas"><span class="num" data-hs-total>{hs}</span> <span class="suave" data-carga-label>de {HS_LIMITE} unidades de carga orientativa</span></p>
@@ -86,7 +88,7 @@ const turnos = [
                 ))}
               </ul>
             ) : <ul class="slots" data-slot-lista><li class="vacio">Sin materias. Agregá las que quieras cursar.</li></ul>}
-            <ul class="avisos" data-avisos aria-live="polite"></ul>
+            <ul class="avisos" data-avisos aria-label="Avisos del período"></ul>
             {esVerano(c.id) && (
               <details class="verano-oferta" data-oferta-verano hidden>
                 <summary>Oferta excepcional de febrero {c.id.slice(0, 4)}</summary>
@@ -98,9 +100,13 @@ const turnos = [
                 <ul class="ofertas-confirmadas" data-verano-extras></ul>
               </details>
             )}
-            <div class="agregar" hidden data-agregar>
-              <select aria-label={`Materia a agregar en ${c.nombre}`} data-campo="materia"></select>
-              <button type="button" data-accion="agregar-materia">Agregar</button>
+            <form class="agregar" hidden data-agregar>
+              <label>Sumar una materia<select aria-label={`Materia a agregar en ${c.nombre}`} data-campo="materia" required></select></label>
+              <button type="submit" data-accion="agregar-materia">Agregar</button>
+            </form>
+            <div class="respuesta-plan" data-respuesta-plan hidden>
+              <p aria-hidden="true" data-texto-plan></p>
+              <button type="button" class="deshacer-plan" data-deshacer-plan>Deshacer</button>
             </div>
           </article>
         );
@@ -145,6 +151,9 @@ const turnos = [
     --plan-deuda-bg: light-dark(#fde047, #fcd34d);
     --plan-deuda-t: light-dark(#2e2200, #1f1600);
   }
+  .cab-plan .alcance-plan { margin-top: var(--s-3); color: var(--suave); font-size: var(--t-s); }
+  .alcance-plan strong { color: var(--texto); }
+  .plan-seccion { margin-bottom: var(--s-3); }
   .whatsapp { flex-basis: 100%; display: grid; gap: var(--s-1); min-width: 0; }
   .whatsapp p { margin: 0; font-size: var(--t-xs); }
   .whatsapp-vista[hidden] { display: none; }
@@ -220,17 +229,21 @@ const turnos = [
   .resultado-plan select { width: 100%; min-width: 0; min-height: 44px; font: inherit; color: var(--texto); background: var(--sup); border: 1px solid var(--borde-fuerte); border-radius: var(--r-s); padding: 0 var(--s-2); }
   .requisitos-plan { flex-basis: 100%; line-height: 1.4; }
   .cuatri[data-verano='si'] { border-top: 4px solid var(--acento2); }
-  .mover { display: flex; flex-direction: column; gap: 2px; }
-  .mover .paso-mover { min-height: 32px; padding: 0 var(--s-2); font-size: var(--t-xs); }
   .cuatri[hidden] { display: none; }
   /* Herramientas: barra de acciones + ayuda plegable + estado */
-  .herramientas { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-4); padding: var(--s-3) var(--s-4); align-items: center; border-radius: var(--r); background: linear-gradient(120deg, var(--acento2-suave), var(--sup) 75%); border: 1px solid color-mix(in srgb, var(--azul-solido) 30%, var(--borde)); }
+  .herramientas { display: flex; flex-wrap: wrap; gap: var(--s-2) var(--s-3); margin-bottom: var(--s-4); padding: var(--s-3) var(--s-4); align-items: center; border-radius: var(--r); background: linear-gradient(120deg, var(--plan-elec-bg), var(--sup) 72%); border: 1px solid color-mix(in srgb, var(--plan-elec-borde) 30%, var(--borde)); }
   .herramientas[hidden] { display: none; }
   .herramientas > .aviso, .herramientas > .ayuda[open] { flex-basis: 100%; }
   .ayuda summary { cursor: pointer; font-weight: 600; font-size: var(--t-s); color: var(--acento2); min-height: 44px; display: flex; align-items: center; }
   .ayuda p { font-size: var(--t-s); padding-bottom: var(--s-2); max-width: 60rem; }
-  .aviso[data-estado-plan]:not(:empty) { padding: var(--s-2) var(--s-3); border-radius: var(--r-s); background: var(--sup); border: 1px solid var(--borde); border-left: 4px solid var(--acento2); color: var(--texto); animation: subir .35s var(--suave-ease) both; }
-  .mover { grid-column: 3; grid-row: 1; justify-self: end; align-self: start; margin: calc(var(--s-2) * -1) calc(var(--s-2) * -1) 0 0; }
+  .aviso[data-estado-plan]:not(:empty) { padding: var(--s-2) var(--s-3); border-radius: var(--r-s); background: var(--sup); border: 1px solid var(--borde); border-left: 4px solid var(--plan-elec-borde); color: var(--texto); }
+  .mover { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr) auto auto; align-items: end; gap: var(--s-2); }
+  .mover label { margin: 0; min-width: 0; }
+  .mover select { width: 100%; min-width: 0; min-height: 44px; padding-inline: var(--s-2); font: inherit; color: var(--texto); background: var(--sup); border: 1px solid var(--borde-fuerte); border-radius: var(--r-s); }
+  .slots .estado-real-plan { grid-column: 2; grid-row: 2; display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-1) var(--s-2); color: var(--suave); font-size: var(--t-xs); }
+  .cuatri [data-respuesta-plan] { display: flex; flex-wrap: wrap; align-items: center; gap: var(--s-2); padding: var(--s-2) var(--s-3); border: 1px solid var(--plan-elec-borde); border-radius: var(--r-s); color: var(--plan-elec); background: var(--plan-elec-bg); font-size: var(--t-s); }
+  .cuatri [data-respuesta-plan][hidden], .deshacer-plan[hidden], .agregar[hidden] { display: none; }
+  .cuatri [data-respuesta-plan] p { flex: 1 1 10rem; margin: 0; }
   /* Arrastrar: la fila se levanta; los cuatris muestran dónde se puede soltar y el destino se ilumina */
   .slots li[draggable='true'] { cursor: grab; touch-action: pan-y; }
   .slots li[draggable='true']:hover { border-color: var(--acento2); box-shadow: var(--sombra-h); }
@@ -285,9 +298,17 @@ const turnos = [
   .quitar { width: 44px; padding: 0; font-size: 0; border-color: transparent; background: transparent; color: var(--suave); }
   .quitar::before { content: ''; width: 16px; height: 16px; background: currentColor; mask: var(--i-x) center / contain no-repeat; -webkit-mask: var(--i-x) center / contain no-repeat; }
   .quitar:hover:not(:disabled) { background: var(--error-bg); border-color: transparent; color: var(--error); }
+  @container (max-width: 19rem) {
+    .mover { grid-template-columns: minmax(0, 1fr) auto; }
+    .mover label { grid-column: 1 / -1; }
+    .mover .quitar { justify-self: end; }
+  }
+  .cuatri { container-type: inline-size; }
   .ex-estado { color: var(--suave); }
   .pendiente { display: grid; gap: var(--s-3); }
-  .agregar { display: flex; gap: var(--s-2); }
+  .agregar { display: flex; gap: var(--s-2); align-items: end; }
+  .agregar label { flex: 1; min-width: 0; margin: 0; }
+  .agregar select { width: 100%; }
   .agregar select { flex: 1; min-width: 0; font: inherit; min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-s); border: 1px solid var(--borde-fuerte); background: var(--sup2); color: var(--texto); }
 
   .turnos { display: grid; gap: var(--s-4); grid-template-columns: minmax(0, 1fr); }
@@ -304,4 +325,11 @@ const turnos = [
   .dias { color: var(--suave); padding: var(--s-1) 0; }
   label { display: grid; gap: var(--s-1); font-size: var(--t-xs); font-weight: 700; color: var(--suave); margin-top: var(--s-3); }
   input { font: inherit; min-height: 44px; padding: 0 var(--s-3); border-radius: var(--r-s); border: 1px solid var(--borde-fuerte); background: var(--sup2); color: var(--texto); }
+  @media (prefers-reduced-motion: no-preference) {
+    .cuatri [data-respuesta-plan]:not([hidden]) { animation: subir 160ms var(--suave-ease) both; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cuatri, .cuatri[data-drop-activo]::after, .cuatri[data-extra='si']:not([hidden]), .cuatri .slots li:not(.vacio) { animation: none; transition: none; }
+    .cuatri[data-drop-activo], .cuatri .slots li[data-arrastrando] { transform: none; }
+  }
 </style>

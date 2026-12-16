@@ -15,9 +15,9 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
 ---
 <Layout titulo="Simulador" descripcion="Compará escenarios de cursado, finales y créditos sin modificar tu progreso.">
   <header class="cab cab-sim">
-    <p class="eyebrow">Modo hipotético · no modifica tus datos</p>
-    <h1>¿Y si…?</h1>
-    <p class="lead">Elegí qué pasaría con cada materia y mirá qué se te habilita.</p>
+    <p class="eyebrow">Escenarios académicos</p>
+    <h1>Simulador</h1>
+    <p class="lead">Probá resultados de cursado y finales. Compará qué podrías cursar o rendir con tu situación de hoy.</p>
     <details class="como-calcula">
       <summary>¿Cómo calcula?</summary>
       <div class="como-calcula-in">
@@ -55,7 +55,7 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
               <div class="fila-info">
                 <span class="n num">{typeof m.id === 'number' ? m.n === 99 ? 'S' : m.n : 'E'}</span>
                 <span class="fila-nombre">{m.nombre}{detalle(m) && <small>{detalle(m)}</small>}</span>
-                <span class="fila-estados"><span class="chip" data-estado="pendiente" data-sim-chip="real">Pendiente</span><span class="sr-only" data-sim-chip-sr hidden>, en el escenario: </span><span class="flecha" aria-hidden="true" hidden>→</span><span class="chip" data-estado="pendiente" data-sim-chip="proy" hidden></span></span>
+                <span class="fila-estados"><span class="estado-sim"><span>Hoy</span><span class="chip" data-estado="pendiente" data-sim-chip="real">Pendiente</span></span><span class="flecha" aria-hidden="true" hidden>→</span><span class="estado-sim" data-sim-chip-sr hidden><span>Escenario</span><span class="chip" data-estado="pendiente" data-sim-chip="proy" hidden></span></span></span>
               </div>
               {m.correlativasConfirmadas === false && <p class="aviso-trayecto">Correlativas propias y oferta a confirmar: sirve para estimar créditos, no para afirmar que la inscripción está habilitada.</p>}
               <fieldset class="seg" data-solo-js data-sim-opciones>
@@ -77,7 +77,10 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
     <aside class="resultado card" id="resultado-sim" tabindex="-1" aria-labelledby="h-res" data-sim-resultado data-cambios="no">
       <div class="res-cab">
         <h2 id="h-res">Tu escenario</h2>
-        <button type="button" class="btn-chico" data-sim-deshacer hidden>Deshacer todo</button>
+        <div class="res-acciones">
+          <button type="button" class="btn-chico" data-sim-deshacer-ultimo hidden>Deshacer último cambio</button>
+          <button type="button" class="btn-chico" data-sim-deshacer hidden>Deshacer todo</button>
+        </div>
       </div>
       <p class="res-resumen" data-sim-resumen role="status" aria-live="polite">Elegí qué pasaría con alguna materia para comparar. Tu progreso real no cambia.</p>
       <dl class="tiles">
@@ -85,8 +88,8 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
           <div class="tile" data-sim-tile={id} data-signo="0">
             <dt>{t} <small>{sub}</small></dt>
             <dd>
-              <span class="tile-antes"><span class="sr-only">Hoy </span><span data-sim-real={id}>0</span><span class="flecha" aria-hidden="true">→</span><span class="sr-only">; en el escenario </span></span>
-              <strong class="num" data-sim-proy={id}>0</strong>
+              <span class="tile-antes"><small>Hoy</small><span data-sim-real={id}>0</span></span>
+              <span class="tile-despues"><small data-sim-etiqueta>Hoy</small><strong class="num" data-sim-proy={id}>0</strong></span>
               <span class="delta num" data-sim-delta={id}></span>
             </dd>
           </div>
@@ -98,12 +101,12 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
           <p>Comparado con tus 36 materias obligatorias</p>
         </header>
         <div class="progreso-item" data-sim-avance="aprobadas" data-signo="0">
-          <p class="progreso-titulo"><strong>Aprobadas</strong><span class="num" data-sim-pct-proy="aprobadas">0%</span></p>
+          <p class="progreso-titulo"><strong>Aprobadas</strong><span class="num" data-sim-pct-proy="aprobadas" aria-hidden="true">0%</span></p>
           <progress max="100" value="0" data-sim-progress="aprobadas" aria-label="Porcentaje de materias aprobadas en el escenario">0%</progress>
           <p class="progreso-detalle"><span>Hoy <b class="num" data-sim-pct-real="aprobadas">0%</b></span><span aria-hidden="true">→</span><span>Escenario <b class="num" data-sim-pct-lectura="aprobadas">0%</b></span><span class="progreso-delta num" data-sim-pct-delta="aprobadas">Igual</span></p>
         </div>
         <div class="progreso-item" data-sim-avance="cursadas" data-signo="0">
-          <p class="progreso-titulo"><strong>Regularizadas o aprobadas</strong><span class="num" data-sim-pct-proy="cursadas">0%</span></p>
+          <p class="progreso-titulo"><strong>Regularizadas o aprobadas</strong><span class="num" data-sim-pct-proy="cursadas" aria-hidden="true">0%</span></p>
           <progress max="100" value="0" data-sim-progress="cursadas" aria-label="Porcentaje de materias regularizadas o aprobadas en el escenario">0%</progress>
           <p class="progreso-detalle"><span>Hoy <b class="num" data-sim-pct-real="cursadas">0%</b></span><span aria-hidden="true">→</span><span>Escenario <b class="num" data-sim-pct-lectura="cursadas">0%</b></span><span class="progreso-delta num" data-sim-pct-delta="cursadas">Igual</span></p>
         </div>
@@ -118,7 +121,7 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
 
   <div class="barra-sim" data-sim-barra hidden>
     <p class="barra-texto" data-sim-barra-texto></p>
-    <button type="button" class="barra-deshacer" data-sim-deshacer-barra aria-label="Deshacer todo"></button>
+    <button type="button" class="barra-deshacer" data-sim-deshacer-barra aria-label="Deshacer último cambio"></button>
     <a class="btn btn-primario" href="#resultado-sim" data-sim-ver>Ver resultado</a>
   </div>
 </Layout>
@@ -138,6 +141,7 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
   .como-calcula-in { display: grid; gap: var(--s-2); padding: var(--s-3) var(--s-4); margin-top: var(--s-1); border-radius: var(--r-s); background: var(--sup); border: 1px solid var(--borde); }
 
   .sim { display: grid; gap: var(--s-6); }
+  .sim { --sim-acento: light-dark(#6940ae, #c4b5fd); --sim-fondo: light-dark(#f2eaff, #2c2240); }
   @media (min-width: 1050px) {
     .sim { grid-template-columns: minmax(0, 1fr) 24rem; align-items: start; }
     .resultado { position: sticky; top: 80px; max-height: calc(100vh - 100px); overflow: auto; }
@@ -167,14 +171,15 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
   .nota-grupo { font-size: var(--t-xs); margin-bottom: var(--s-2); }
   .fila { border: 1px solid var(--borde); border-radius: var(--r-s); background: var(--sup); padding: var(--s-2) var(--s-3) var(--s-3); margin: 0 0 var(--s-2); display: grid; gap: var(--s-2); min-width: 0; transition: border-color .15s, background .15s, box-shadow .15s; }
   .fila:hover, .fila:focus-within { border-color: var(--borde-fuerte); }
-  .fila[data-sim-cambiada='si'] { border-color: var(--acento2); background: var(--acento2-suave); box-shadow: inset 4px 0 0 var(--acento2); }
+  .fila[data-sim-cambiada='si'] { border-color: var(--sim-acento); background: var(--sim-fondo); box-shadow: inset 3px 0 0 var(--sim-acento); }
   .fila-info { display: flex; align-items: center; flex-wrap: wrap; gap: var(--s-1) var(--s-3); min-width: 0; }
   .fila-info .n { width: 28px; height: 28px; border-radius: 8px; font-size: var(--t-xs); }
   .fila-nombre { font-weight: 600; font-size: var(--t-s); flex: 1 1 9rem; min-width: 0; line-height: 1.3; }
   .fila-nombre small { display: block; color: var(--suave); font-weight: 400; font-size: var(--t-xs); }
   .fila-estados { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); margin-left: auto; }
   .fila-estados .flecha { color: var(--acento2); font-weight: 800; }
-  .fila[data-sim-cambiada='si'] [data-sim-chip='real'] { opacity: .7; }
+  .estado-sim { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--s-1); color: var(--suave); font-size: var(--t-xs); }
+  .estado-sim[hidden] { display: none; }
   .aviso-trayecto { font-size: var(--t-xs); color: var(--suave); }
 
   /* Control segmentado: radios reales (teclado con flechas), con la etiqueta como botón */
@@ -191,9 +196,10 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
   .lista > .vacio { display: grid; justify-items: center; gap: var(--s-2); }
 
   /* Resultado */
-  .resultado { border-top: 4px solid var(--acento2); align-self: start; }
+  .resultado { border-top: 4px solid var(--sim-acento); align-self: start; }
   .resultado:focus-visible { outline-offset: 4px; }
-  .res-cab { display: flex; justify-content: space-between; gap: var(--s-3); align-items: center; margin-bottom: var(--s-2); }
+  .res-cab { display: flex; flex-wrap: wrap; justify-content: space-between; gap: var(--s-2); align-items: center; margin-bottom: var(--s-2); }
+  .res-acciones { display: flex; flex-wrap: wrap; gap: var(--s-2); }
   .res-cab h2 { font-size: var(--t-l); }
   .btn-chico { min-height: 44px; font-size: var(--t-xs); padding: var(--s-1) var(--s-3); }
   .res-resumen { font-size: var(--t-s); color: var(--suave); }
@@ -204,7 +210,9 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
   .tile dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 2px var(--s-2); }
   .tile strong { font-size: var(--t-xl); line-height: 1.1; }
   .tile-antes { color: var(--suave); font-size: var(--t-s); font-family: var(--f-disp); font-variant-numeric: tabular-nums; }
-  .tile-antes .flecha { margin-left: 4px; }
+  .tile-antes, .tile-despues { display: grid; gap: 2px; }
+  .tile dd small { color: var(--suave); font: 600 var(--t-xs) / 1.25 var(--f-ui); }
+  .resultado[data-cambios='si'] .tile-despues strong { color: var(--sim-acento); }
   .delta { font-size: var(--t-xs); font-weight: 800; padding: 1px 7px; border-radius: 999px; }
   .delta:empty { display: none; }
   .tile[data-signo='1'] { border-color: color-mix(in srgb, var(--acento) 45%, var(--borde)); }
@@ -251,4 +259,18 @@ const TILES = [['aprobadas', 'Aprobadas', 'de 36'], ['cursadas', 'Cursadas', 'in
   @media (max-width: 900px) { .barra-sim { bottom: calc(var(--nav-h) + env(safe-area-inset-bottom)); } }
   @media (min-width: 1050px) { .barra-sim { display: none !important; } }
   @media (max-width: 1049px) { [data-vista='simulador'] { padding-bottom: 72px; } }
+  @media (max-width: 375px) {
+    .filtro-op > span { flex-wrap: wrap; white-space: normal; }
+    .barra-sim { padding-inline: var(--s-2); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .cab-sim .como-calcula summary::after, .sim .fila, .sim .filtro-op > span, .sim .seg-op > span, .sim .progreso-item, .sim button { transition: none; }
+    .sim button:active { transform: none; }
+    .sim .res-listas li:not(.vacio) { animation: none; }
+  }
+  @media (forced-colors: active) {
+    .sim .filtro-op input:checked + span, .sim .seg-op input:checked + span { outline: 2px solid ButtonText; outline-offset: -2px; }
+    .sim .filtro-op input:focus-visible + span, .sim .seg-op input:focus-visible + span { outline: 3px solid Highlight; outline-offset: 1px; }
+    .sim .fila[data-sim-cambiada='si'] { border-inline-start: 4px solid Highlight; }
+  }
 </style>

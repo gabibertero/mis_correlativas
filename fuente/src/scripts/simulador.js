@@ -10,10 +10,13 @@ import { $, $$, filaMateria, vacio } from './comun.js';
 
 let licenciatura, electivas, real, candidatas;
 let panelVisible = false;
+let seleccion = {};
+let anterior;
 const filas = $$('[data-sim-materia]');
 const panel = $('[data-sim-resultado]');
 const reset = $('[data-accion="reset-simulacion"]');
 const deshacer = $('[data-sim-deshacer]');
+const deshacerUltimo = $('[data-sim-deshacer-ultimo]');
 const resumen = $('[data-sim-resumen]');
 const listas = $('.res-listas');
 const buscar = $('[data-sim-buscar]');
@@ -35,18 +38,18 @@ const textoPorcentaje = (n) => `${n}%`;
 const textoPuntos = (n) => n > 0 ? `+${n} p.p.` : n < 0 ? `−${-n} p.p.` : 'Igual';
 
 function contarPorcentaje(nodo, valor) {
-  if (nodo._objetivo === valor) return;
+  if (nodo._objetivo === valor && !movimientoReducido.matches) return;
   const desde = (nodo._valor ?? Number.parseInt(nodo.textContent, 10)) || 0;
   nodo._objetivo = valor;
+  cancelAnimationFrame(nodo._raf);
   if (movimientoReducido.matches || desde === valor) {
     nodo.textContent = textoPorcentaje(valor);
     nodo._valor = valor;
     return;
   }
-  cancelAnimationFrame(nodo._raf);
   const inicio = performance.now();
   const avanzar = (ahora) => {
-    const t = Math.min(1, (ahora - inicio) / 420);
+    const t = Math.min(1, (ahora - inicio) / 230);
     const suave = 1 - (1 - t) ** 3;
     nodo._valor = Math.round(desde + (valor - desde) * suave);
     nodo.textContent = textoPorcentaje(nodo._valor);
@@ -145,12 +148,14 @@ function pintarFila(f) {
   if (cambiada) { proy.dataset.estado = v; proy.textContent = ETIQUETA[v]; }
 }
 
-function pintar() {
+function pintar(aviso = '') {
   for (const f of filas) pintarFila(f);
   const c = cambios(); const k = Object.keys(c).length;
+  seleccion = c;
   const sim = M.aplicar(real, c);
   panel.dataset.cambios = k ? 'si' : 'no';
   reset.hidden = k === 0; deshacer.hidden = k === 0; listas.hidden = k === 0;
+  deshacerUltimo.hidden = !anterior;
   const antes = S.cifras(real, electivas, licenciatura); const despues = S.cifras(sim, electivas, licenciatura);
   for (const id of Object.keys(antes)) {
     const d = despues[id] - antes[id];
@@ -158,6 +163,7 @@ function pintar() {
     $(`[data-sim-proy="${id}"]`).textContent = despues[id];
     $(`[data-sim-delta="${id}"]`).textContent = k ? S.textoDelta(d) : '';
     $(`[data-sim-tile="${id}"]`).dataset.signo = String(Math.sign(d));
+    $('[data-sim-etiqueta]', $(`[data-sim-tile="${id}"]`)).textContent = k ? 'Escenario' : 'Hoy';
   }
   for (const id of ['aprobadas', 'cursadas']) {
     const hoy = porcentaje(antes[id]);
@@ -181,9 +187,11 @@ function pintar() {
   $('[data-sim-n="cursar"]').textContent = cursar.length;
   $('[data-sim-n="finales"]').textContent = finales.length;
   $('[data-sim-n="perdidas"]').textContent = perdidas.length;
-  resumen.textContent = k
+  const texto = aviso + (k
     ? `Probás ${plural(k, 'cambio', 'cambios')}: ${plural(cursar.length, 'materia nueva', 'materias nuevas')} para cursar y ${plural(finales.length, 'final nuevo', 'finales nuevos')}.${perdidas.length ? ` Se perderían ${plural(perdidas.length, 'habilitación', 'habilitaciones')}.` : ''} Tu progreso real no cambia.`
-    : 'Elegí qué pasaría con alguna materia para comparar. Tu progreso real no cambia.';
+    : 'Elegí qué pasaría con alguna materia para comparar. Tu progreso real no cambia.');
+  if (resumen.textContent !== texto) resumen.textContent = texto;
+  $('[data-sim-deshacer-barra]').hidden = !anterior;
   barra.hidden = k === 0 || panelVisible;
   $('[data-sim-barra-texto]').replaceChildren(
     `+${cursar.length} cursar · +${finales.length} ${finales.length === 1 ? 'final' : 'finales'}`,
@@ -192,9 +200,30 @@ function pintar() {
   filtrar();
 }
 
-function volverAlReal() {
-  for (const f of filas) radio(f, 'real').checked = true;
+function aplicarSeleccion(c) {
+  for (const f of filas) {
+    const r = radio(f, c[f.dataset.simMateria] ?? 'real');
+    (r && !r.disabled ? r : radio(f, 'real')).checked = true;
+  }
+}
+
+function registrarCambio() {
+  if (JSON.stringify(cambios()) !== JSON.stringify(seleccion)) anterior = seleccion;
   pintar();
+}
+
+function volverAlReal(foco) {
+  aplicarSeleccion({});
+  registrarCambio();
+  foco.focus();
+}
+
+function deshacerCambio(foco) {
+  if (!anterior) return;
+  aplicarSeleccion(anterior);
+  anterior = undefined;
+  pintar('Último cambio deshecho. ');
+  foco.focus();
 }
 
 // El panel visible en pantalla oculta la barra del celular (sería redundante).
@@ -202,23 +231,28 @@ if ('IntersectionObserver' in window) {
   new IntersectionObserver(([e]) => { panelVisible = e.isIntersecting; barra.hidden = panelVisible || panel.dataset.cambios !== 'si'; }, { threshold: 0.15 }).observe(panel);
 }
 
-for (const f of filas) $('[data-sim-opciones]', f).addEventListener('change', pintar);
+for (const f of filas) $('[data-sim-opciones]', f).addEventListener('change', registrarCambio);
 for (const r of filtros) r.addEventListener('change', filtrar);
 buscar.addEventListener('input', filtrar);
-reset.addEventListener('click', volverAlReal);
-// El botón se oculta al deshacer: el foco pasa al panel para no perderse.
-deshacer.addEventListener('click', () => { volverAlReal(); panel.focus(); });
-$('[data-sim-deshacer-barra]').addEventListener('click', volverAlReal);
-$('[data-sim-ver-todas]').addEventListener('click', () => { for (const r of filtros) r.checked = r.value === 'todas'; filtrar(); });
+reset.addEventListener('click', () => volverAlReal(buscar));
+deshacer.addEventListener('click', () => volverAlReal(panel));
+deshacerUltimo.addEventListener('click', () => deshacerCambio(panel));
+$('[data-sim-deshacer-barra]').addEventListener('click', () => deshacerCambio(buscar));
+$('[data-sim-ver-todas]').addEventListener('click', () => {
+  const todas = filtros.find((r) => r.value === 'todas');
+  todas.checked = true;
+  filtrar();
+  buscar.focus();
+});
 for (const b of $$('[data-sim-rapido]')) b.addEventListener('click', () => {
   const act = filas.filter(activa);
   const c = S.escenarioRapido(b.dataset.simRapido, Object.fromEntries(act.map((f) => [f.dataset.simMateria, f.dataset.estadoReal])));
   for (const f of act) if (c[f.dataset.simMateria]) { const r = radio(f, c[f.dataset.simMateria]); if (r && !r.disabled) r.checked = true; }
-  pintar();
+  registrarCambio();
 });
 $('[data-sim-ver]').addEventListener('click', (ev) => {
   ev.preventDefault();
-  panel.scrollIntoView({ behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block: 'start' });
+  panel.scrollIntoView({ behavior: movimientoReducido.matches ? 'auto' : 'smooth', block: 'start' });
   panel.focus({ preventScroll: true });
 });
 
@@ -228,5 +262,6 @@ pintar();
 addEventListener('pageshow', (ev) => { if (ev.persisted) actualizarReal(); pintar(); });
 const clavesReales = new Set(['estado', 'electivas', 'licenciatura'].map((c) => PREFIJO + c));
 addEventListener('storage', (ev) => {
-  if (ev.key === null || clavesReales.has(ev.key)) { actualizarReal(); pintar(); }
+  if (ev.key === null || clavesReales.has(ev.key)) { anterior = undefined; actualizarReal(); pintar(); }
 });
+movimientoReducido.addEventListener('change', () => pintar());
