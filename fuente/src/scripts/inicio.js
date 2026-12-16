@@ -63,7 +63,6 @@ function pintar() {
     paso.dataset.total = r.total;
     $('[data-paso-cantidad]', paso).textContent = `${n} de ${r.total} materias`;
   }
-  $('[data-kpi-texto="aprobadas"]').textContent = r.aprobadas;
   $('[data-anillo-resumen]').textContent = `${r.aprobadas} de ${r.total} materias`;
   const anillo = $('[data-anillo]');
   anillo.setAttribute('aria-label', `Avance de la carrera: ${r.pct} por ciento`);
@@ -93,7 +92,9 @@ function pintar() {
   }
 
   // Qué puedo hacer ahora
-  reemplazarLista($('[data-lista="cursar"]'), M.habilitadas(est).map((n) => filaMateria(n)), 'Nada habilitado por ahora.');
+  const habilitadas = M.habilitadas(est);
+  $('[data-siguiente-cursar]').textContent = plural(habilitadas.length, 'materia habilitada', 'materias habilitadas');
+  reemplazarLista($('[data-lista="cursar"]'), habilitadas.map((n) => filaMateria(n)), 'Nada habilitado por ahora.');
   reemplazarLista($('[data-lista="finales"]'), rend.map((n) => filaMateria(n)), 'Ningún final habilitado por ahora.');
   reemplazarLista($('[data-lista="destraba"]'), M.masDestraban(est).map(({ n, impacto }) => filaMateria(n, `${impacto} dependencias potenciales · revisá si exigen regularidad o aprobación en la malla`)), 'Todo aprobado.');
 
