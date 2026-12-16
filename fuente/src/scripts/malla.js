@@ -18,6 +18,8 @@ const enlacesNivel = $$('[data-ir-nivel]', pagina);
 const etiquetasRelacion = {
   reg: 'Correlativa regular', aprob: 'Correlativa aprobada', destraba: 'Depende de esta materia',
 };
+let tarjetasResaltadas = [];
+let finResaltado;
 
 for (const caja of cajas.values()) {
   caja.disabled = false;
@@ -200,6 +202,40 @@ function guardarCambio(estado, nota) {
   return ok;
 }
 
+function quitarResaltado() {
+  clearTimeout(finResaltado);
+  for (const caja of tarjetasResaltadas) {
+    delete caja.dataset.mallaNueva;
+    caja.style.removeProperty('--malla-retardo');
+  }
+  tarjetasResaltadas = [];
+}
+
+function avisarHabilitaciones(antes, despues) {
+  const nuevas = (disponibles) => {
+    const previas = new Set(disponibles(antes));
+    return new Set(disponibles(despues).filter((n) => !previas.has(n)));
+  };
+  const cursar = nuevas(M.habilitadas);
+  const rendir = nuevas(M.rendibles);
+  const desbloqueadas = new Set([...cursar, ...rendir]);
+  if (!desbloqueadas.size) return;
+
+  const anunciar = (tipo, ids) => el('span', { class: 'malla-habilitacion' },
+    el('strong', {}, tipo), ` ${[...ids].map(M.nombreCorto).join(', ')}.`);
+  if (cursar.size) guardado.append(anunciar('Ahora podés cursar', cursar));
+  if (rendir.size) guardado.append(anunciar('Ahora podés rendir', rendir));
+
+  tarjetasResaltadas = [...desbloqueadas].map((n) => cajas.get(n));
+  // Aplicar primero la limpieza para que dos cambios rápidos reinicien el pulso.
+  void marco.offsetWidth;
+  tarjetasResaltadas.forEach((caja, i) => {
+    caja.style.setProperty('--malla-retardo', `${Math.min(i, 9) * 65}ms`);
+    caja.dataset.mallaNueva = '';
+  });
+  finResaltado = setTimeout(quitarResaltado, 1600);
+}
+
 const consulta = $('#malla-buscar');
 const resultados = $('#malla-resultados');
 const estadoBusqueda = $('#malla-busqueda-estado');
@@ -314,8 +350,12 @@ document.addEventListener('keydown', (ev) => {
   }
 });
 campo('estado').addEventListener('change', (ev) => {
-  if (!guardarCambio(ev.target.value, est[sel]?.nota)) return;
+  const estado = ev.target.value;
+  const antes = est;
+  quitarResaltado();
+  if (!guardarCambio(estado, est[sel]?.nota)) return;
   guardado.textContent = 'Estado actualizado.';
+  if (estado === 'regular' || estado === 'aprobada') avisarHabilitaciones(antes, est);
 });
 campo('final').addEventListener('change', (ev) => {
   const f = cargarFinales();
