@@ -31,6 +31,8 @@ for(const route of ['','malla/','simulador/','planificador/','electivas/','licen
   pages[route]=html.replace('<head>', '<head><script>Object.defineProperty(window,"localStorage",{value:parent.almacen});document.documentElement.dataset.vista=parent.vista.value;<\/script>')
     .replace('</body>',()=>'<script>'+script+'<\/script><script>document.addEventListener("click",e=>{const a=e.target.closest("a");if(!a)return;const h=a.getAttribute("href");if(h?.startsWith("/mis_correlativas/")){e.preventDefault();parent.abrir(h.slice(18))}else if(h?.startsWith("#")){e.preventDefault();document.getElementById(h.slice(1))?.scrollIntoView()}});<\/script></body>');
 }
-const shell=read('tools/demo.html').replace('/*PAGINAS*/',()=>JSON.stringify(pages).replace(/</g,'\\u003c'));
+const shell=read('tools/demo.html')
+  .replace('</head>', '<link rel="icon" type="image/svg+xml" href="'+data('favicon.svg')+'"></head>')
+  .replace('/*PAGINAS*/',()=>JSON.stringify(pages).replace(/</g,'\\u003c'));
 mkdirSync('dist',{recursive:true});
 writeFileSync('dist/Correlativas.html',shell);
