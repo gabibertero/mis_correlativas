@@ -171,7 +171,8 @@ test('al navegar, recargar o alternar cuentas, un error de subida conserva la ed
   assert.equal(escrituras.length, 1);
   salir();
   entrar('A');
-  consultar = () => fila('Cambio pendiente');
+  // La cuenta nueva usa violeta. La confirmación debe coincidir también en el tema.
+  consultar = () => ({ data: { datos: escrituras[0].datos } });
   await pull();
   assert.equal(estados.at(-1), 'guardado');
   assert.equal(P.leerPendiente('A'), null);

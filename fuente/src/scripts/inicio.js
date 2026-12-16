@@ -148,7 +148,7 @@ bExp.addEventListener('click', () => {
   const a = el('a', { href: url, download: `correlativas-${new Date().toISOString().slice(0, 10)}.json` });
   document.body.append(a); a.click(); a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 1000);
-  decir('Listo: se descargó tu respaldo.');
+  decir('Descarga solicitada. Verificá el archivo en Descargas.');
 });
 bImp.addEventListener('click', () => archivo.click());
 archivo.addEventListener('change', async () => {
@@ -157,8 +157,9 @@ archivo.addEventListener('change', async () => {
   let v;
   try { v = validarImport(await f.text()); } catch { v = { ok: false, error: 'No se pudo leer el archivo.' }; }
   if (!v.ok) { decir(`No se importó: ${v.error}`); return; }
-  if (!confirm('Esto reemplaza el estado que tenés guardado en este navegador. ¿Seguimos?')) { decir('Importación cancelada.'); return; }
-  aplicarImport(v.datos);
+  const resumen = d => `${Object.keys(d.estado).length} materias con estado, ${Object.keys(d.finales).length} fechas de final y ${Object.keys(d.electivas).length} electivas`;
+  if (!confirm(`Actual · ${resumen(armarExport())}\nRespaldo · ${resumen(v.datos)}\n\nSe reemplazarán tu progreso, planificación y preferencias. El cambio se sincronizará con tu cuenta. ¿Importar?`)) { decir('Importación cancelada.'); return; }
+  if (!aplicarImport(v.datos)) { decir('No se importó el respaldo. Verificá el espacio del navegador.'); return; }
   pintar();
   decir(`Listo: se importó el respaldo (${Object.keys(v.datos.estado).length} materias con estado).`);
 });

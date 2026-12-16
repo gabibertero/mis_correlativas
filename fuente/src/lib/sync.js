@@ -111,6 +111,7 @@ export async function pull() {
     if (!limpiarLocal()) throw new Error('No se pudo separar el progreso local.');
   }
   if (!guardar('uid', id)) throw new Error('No se pudo guardar la sesión.');
+  if (otra && !destino && !guardar('temaColor', 'violeta')) throw new Error('No hay espacio local.');
   if (destino && (otra || cambio) && !aplicarImport(destino.datos)) throw new Error('No hay espacio local.');
   habilitarPush();
   return Boolean(recargar);

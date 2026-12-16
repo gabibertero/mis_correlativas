@@ -127,8 +127,7 @@ function iniciar() {
   dlg.addEventListener('close', () => { if (lista()) pintarPerfil(); });
   dlg.querySelector('[data-perfil-guardar]').addEventListener('click', () => {
     if (!lista()) return;
-    guardarNombre(nombreIn.value);
-    guardarTemaColor(radios.find((r) => r.checked)?.value ?? cargarTemaColor());
+    if (!guardarNombre(nombreIn.value) || !guardarTemaColor(radios.find((r) => r.checked)?.value ?? cargarTemaColor())) { aviso.textContent = 'No se pudo guardar todo el perfil. Revisá el espacio disponible.'; return; }
     pintarPerfil(); // header (nombre en vez del mail) y saludo del Home; sin reload para no cortar el push de 1 s
     dlg.close();
   });
@@ -144,7 +143,6 @@ function iniciar() {
       if (error) throw error;
       if (!data.session) throw new Error('Confirmá el mail para entrar.'); // solo si Confirm email sigue prendido
       clave.value = '';
-      dlg.close();
     } catch (err) {
       aviso.textContent = traducir(err);
     } finally { enviar.disabled = false; }
@@ -191,6 +189,7 @@ function iniciar() {
       pintarSesion();
       return;
     }
+    if (!dlg.open) dlg.showModal();
     titulo.textContent = 'Cargando tu progreso';
     btn.querySelector('[data-texto]').textContent = '';
     vistaForm.hidden = true;

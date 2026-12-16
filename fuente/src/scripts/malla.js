@@ -193,8 +193,11 @@ function cerrar() {
 function guardarCambio(estado, nota) {
   est = { ...est, [sel]: { estado } };
   if (M.admiteNota(estado) && nota != null) est[sel].nota = nota;
-  guardarEstado(est);
+  const ok = guardarEstado(est);
+  if (!ok) est = cargarEstado();
   repintar();
+  if (!ok) guardado.textContent = 'No se guardó el cambio. Revisá el espacio disponible.';
+  return ok;
 }
 
 const consulta = $('#malla-buscar');
@@ -311,14 +314,18 @@ document.addEventListener('keydown', (ev) => {
   }
 });
 campo('estado').addEventListener('change', (ev) => {
-  guardarCambio(ev.target.value, est[sel]?.nota);
+  if (!guardarCambio(ev.target.value, est[sel]?.nota)) return;
   guardado.textContent = 'Estado actualizado.';
 });
 campo('final').addEventListener('change', (ev) => {
   const f = cargarFinales();
   if (ev.target.value) f[sel] = ev.target.value;
   else delete f[sel];
-  guardarFinales(f);
+  if (!guardarFinales(f)) {
+    ev.target.value = cargarFinales()[sel] ?? '';
+    guardado.textContent = 'No se guardó la fecha. Revisá el espacio disponible.';
+    return;
+  }
   guardado.textContent = ev.target.value ? 'Fecha de final actualizada.' : 'Fecha de final eliminada.';
 });
 campo('nota').addEventListener('change', (ev) => {
@@ -329,7 +336,7 @@ campo('nota').addEventListener('change', (ev) => {
     guardado.textContent = 'Ingresá una nota entre 1 y 10.';
     return;
   }
-  guardarCambio(M.estadoDe(est, sel), nota);
+  if (!guardarCambio(M.estadoDe(est, sel), nota)) return;
   guardado.textContent = nota === null ? 'Nota eliminada.' : 'Nota actualizada.';
 });
 

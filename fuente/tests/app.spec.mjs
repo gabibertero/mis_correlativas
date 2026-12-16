@@ -28,7 +28,7 @@ test.describe('todas las paginas', () => {
       await expect(page.locator('main')).toHaveCount(1);
       await expect(page.locator('header.sitio')).toHaveCount(1);
       await expect(page.locator('footer')).toHaveCount(1);
-      await expect(page.locator('nav[aria-label]')).toHaveCount(1);
+      await expect(page.locator('header.sitio nav[aria-label]')).toHaveCount(1);
       expect(await page.locator('img:not([alt])').count()).toBe(0);
       const sinLabel = await page.evaluate(() => [...document.querySelectorAll('input,select,textarea')].filter((e) => e.type !== 'hidden' && !e.labels?.length && !e.getAttribute('aria-label') && !e.getAttribute('aria-labelledby')).map((e) => e.outerHTML.slice(0, 90)));
       expect(sinLabel).toEqual([]);
@@ -199,7 +199,7 @@ test.describe('planificador', () => {
   test('agregar materia que no cumple correlativas avisa que falta; persiste', async ({ page }) => {
     await page.goto('planificador/');
     const c = page.locator('[data-cuatri="2027-1C"]');
-    await c.locator('select').selectOption('36');
+    await c.locator('[data-campo="materia"]').selectOption('36');
     await c.locator('[data-accion="agregar-materia"]').click();
     await expect(c.locator('[data-avisos] li').first()).toBeVisible();
     const txt = await c.locator('[data-avisos]').innerText();
@@ -213,7 +213,7 @@ test.describe('planificador', () => {
   test('pasar 30 hs avisa sobrecarga', async ({ page }) => {
     await page.goto('planificador/');
     const c = page.locator('[data-cuatri="2027-2C"]');
-    for (const n of [30, 36, 23, 25, 26, 27, 31]) { await c.locator('select').selectOption(String(n)); await c.locator('[data-accion="agregar-materia"]').click(); }
+    for (const n of [30, 36, 23, 25, 26, 27, 31]) { await c.locator('[data-campo="materia"]').selectOption(String(n)); await c.locator('[data-accion="agregar-materia"]').click(); }
     await expect(c).toHaveAttribute('data-sobrecarga', 'si');
     await expect(c.locator('[data-avisos]')).toContainText('Te pasás por');
   });
@@ -264,33 +264,26 @@ test.describe('robustez', () => {
     const page = await ctx.newPage(); const errs = [];
     page.on('pageerror', (e) => errs.push(String(e)));
     page.on('console', (m) => m.type() === 'error' && errs.push(m.text()));
-    for (const p of PAGINAS) { await page.goto(`http://localhost:4399/Correlativas/${p}`); await page.waitForLoadState('networkidle'); }
-    await page.goto('http://localhost:4399/Correlativas/malla/');
-    await page.locator('button.mat[data-materia="2"]').click();
-    await page.locator('[data-campo="estado"]').selectOption('aprobada');
-    await page.goto('http://localhost:4399/Correlativas/');
-    await page.locator('[data-accion="tema"]').click();
+    for (const p of PAGINAS) { await page.goto(`http://127.0.0.1:4399/mis_correlativas/${p}`); await page.waitForLoadState('networkidle'); }
+    await page.goto('http://127.0.0.1:4399/mis_correlativas/malla/');
+    await expect(page.locator('main')).toBeHidden();
+    await expect(page.locator('[data-sesion-dialogo]')).toBeVisible();
     expect(errs).toEqual([]);
     await ctx.close();
   });
-  test('setItem tira excepcion (cuota): nada se cae', async ({ browser }) => {
-    const ctx = await browser.newContext();
-    await ctx.addInitScript(() => { Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); }; });
-    const page = await ctx.newPage(); const errs = [];
-    page.on('pageerror', (e) => errs.push(String(e)));
-    await page.goto('http://localhost:4399/Correlativas/malla/');
+  test('cuota agotada al editar no confirma el guardado', async ({ page }) => {
+    await page.goto('malla/');
     await page.locator('button.mat[data-materia="2"]').click();
+    await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); }; });
     await page.locator('[data-campo="estado"]').selectOption('aprobada');
-    await page.goto('http://localhost:4399/Correlativas/planificador/');
-    await page.goto('http://localhost:4399/Correlativas/electivas/');
-    expect(errs).toEqual([]);
-    await ctx.close();
+    await expect(page.getByText('No se guardó el cambio. Revisá el espacio disponible.')).toBeVisible();
+    expect(await leerLS(page, 'estado')).toBeNull();
   });
   test('sin JS: contenido visible y controles solo-JS ocultos', async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();
     for (const p of PAGINAS) {
-      await page.goto(`http://localhost:4399/Correlativas/${p}`);
+      await page.goto(`http://127.0.0.1:4399/mis_correlativas/${p}`);
       await expect(page.locator('h1')).toBeVisible();
       const muertos = await page.evaluate(() => [...document.querySelectorAll('button,select,input:not([type=hidden])')].filter((e) => e.offsetParent !== null && getComputedStyle(e).visibility !== 'hidden' && !(e.tagName === 'BUTTON' && e.classList.contains('mat'))).map((e) => e.outerHTML.slice(0, 100)));
       expect(muertos, `/${p}`).toEqual([]);
@@ -300,7 +293,7 @@ test.describe('robustez', () => {
   test('sin JS: malla muestra materias (cajas) sin boton interactivo roto', async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
     const page = await ctx.newPage();
-    await page.goto('http://localhost:4399/Correlativas/malla/');
+    await page.goto('http://127.0.0.1:4399/mis_correlativas/malla/');
     await expect(page.locator('button.mat').first()).toBeVisible();
     const cajasBotonVivo = await page.evaluate(() => [...document.querySelectorAll('button.mat')].filter((b) => !b.disabled).length);
     expect(cajasBotonVivo, 'botones de materia clickeables que no hacen nada sin JS').toBe(0);
@@ -344,7 +337,7 @@ test.describe('estudiante apurada', () => {
   test('doble click rapido en cambiar estado / agregar no duplica', async ({ page }) => {
     await page.goto('planificador/');
     const c = page.locator('[data-cuatri="2027-1C"]');
-    await c.locator('select').selectOption("27");
+    await c.locator('[data-campo="materia"]').selectOption("27");
     await c.locator('[data-accion="agregar-materia"]').dblclick();
     await expect(c.locator('li[data-materia="27"]')).toHaveCount(1);
   });

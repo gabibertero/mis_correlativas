@@ -46,3 +46,45 @@ test('respaldo v1 conserva todos los campos al importar, recargar y volver a exp
   delete segunda.exportado;
   assert.deepEqual(segunda, resto);
 });
+
+test('importar revierte cada posible corte por cuota y sólo notifica la copia completa', (t) => {
+  const cambios = [];
+  P.onCambio(() => cambios.push(P.validarImport(JSON.stringify(P.armarExport())).datos));
+  t.after(() => P.onCambio(null));
+  const original = new Map([['corr:v1:uid', '"A"'], ['corr:v1:estado', '{ "9": {"estado":"regular"} }'],
+    ['corr:v1:nombre', '"Anterior"'], ['ajena', 'valor']]);
+  for (let corte = 1; corte <= Object.keys(datos).length; corte++) {
+    const mapa = new Map(original);
+    let intento = 0;
+    const a = {
+      getItem: k => mapa.get(k) ?? null, removeItem: k => mapa.delete(k),
+      setItem(k, v) {
+        if (++intento === corte) throw new Error('cuota');
+        mapa.set(k, v);
+      },
+    };
+    P.usarAlmacen(a);
+    assert.equal(P.aplicarImport(datos), false);
+    assert.deepEqual(mapa, original);
+    assert.deepEqual(P.cargarEstado(), { 9: { estado: 'regular' } });
+    assert.equal(P.cargarPlan(), null);
+    assert.deepEqual(cambios, []);
+  }
+  assert.equal(P.aplicarImport(datos), true);
+  assert.deepEqual(cambios, [datos]);
+});
+
+test('guardar sin almacenamiento o con cuota no confirma ni notifica un cambio', (t) => {
+  let cambios = 0;
+  P.onCambio(() => cambios++);
+  t.after(() => P.onCambio(null));
+  P.usarAlmacen(null);
+  assert.equal(P.guardarNombre('Sólo memoria'), false);
+  assert.equal(P.cargarNombre(), 'Sólo memoria');
+  assert.equal(P.aplicarImport(datos), false);
+  assert.equal(P.cargarNombre(), 'Sólo memoria');
+  P.usarAlmacen({ getItem: () => null, setItem() { throw new Error('cuota'); } });
+  assert.equal(P.guardarNombre('Sin espacio'), false);
+  assert.equal(P.cargarNombre(), '');
+  assert.equal(cambios, 0);
+});
