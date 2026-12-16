@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; frame-src 'self' about:; connect-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src data: blob:; font-src data:; form-action 'none'; base-uri 'none'">
+<title>Mis Correlativas · Demo interactiva de Gabriel Bertero</title>
+<meta name="description" content="Simulá un final y descubrí qué materias podés cursar. Proyecto de Gabriel Bertero para Ingeniería en Sistemas, UTN Córdoba.">
+<meta property="og:title" content="Mis Correlativas · Gabriel Bertero"><meta property="og:description" content="Un simulador académico que convierte el plan de estudios en decisiones de cursado. Probalo sin cuenta.">
+<meta name="theme-color" content="#f8f8fc"><link rel="icon" href="data:image/svg+xml;base64,@@icon@@">
+<style>
+@font-face{font-family:titulo;src:url(data:font/woff2;base64,@@display@@)}@font-face{font-family:ui;src:url(data:font/woff2;base64,@@body@@)}
+*{box-sizing:border-box}body{margin:0;color:#212033;background:#f9f9fc;font:16px/1.45 ui,system-ui;--violeta:#6843cc;--linea:#dcdce8}
+[hidden]{display:none!important}button,a{font:inherit;color:inherit;cursor:pointer;text-decoration:none;touch-action:manipulation}button{border:0;background:none;padding:0}button:focus-visible,a:focus-visible{outline:3px solid #8271ed;outline-offset:4px}header,main,footer{width:min(1180px,91%);margin:auto}
+header,footer,.marca,.links,.accion,.fila,.ficha,.cab{display:flex;align-items:center}header,footer,.cab{justify-content:space-between}header{padding:23px 0;border-bottom:1px solid var(--linea)}.marca{gap:10px;font:22px titulo;letter-spacing:-.8px}.marca img{width:36px}.links{gap:23px;font-size:14px}.links a:hover,footer a:hover{text-decoration:underline}.links a{font-weight:bold}
+main{display:grid;grid-template-columns:1fr 1.05fr;align-items:center;gap:5%;padding:clamp(45px,8vh,110px) 0}
+.tag{font:600 12px/1.5 ui,system-ui;text-transform:uppercase;letter-spacing:1.8px;color:var(--violeta)}
+h1{font:clamp(48px,5.2vw,77px)/1.01 titulo;letter-spacing:-.061em;margin:22px 0}em{color:var(--violeta);font-style:normal}p{color:#55556e;max-width:45ch;margin:0}main section>p{font-size:clamp(17px,1.5vw,20px);line-height:1.52}
+.accion{gap:16px;margin:30px 0 14px;flex-wrap:wrap}.principal{background:var(--violeta);color:#fff;padding:15px 22px;border-radius:13px;font-weight:bold;box-shadow:0 5px 16px #6243cf22}.principal:hover{background:#5530b6}.principal span{margin-left:13px}.sec{padding:12px 5px;font-weight:bold;color:var(--violeta)}small{color:#605e74;font-size:14px}
+article{padding:clamp(19px,2.8vw,42px);border:1px solid #dcd7f3;border-radius:30px;background:radial-gradient(#b3a4e544 .9px,transparent .9px) 0 0/16px 16px,#efecfc;box-shadow:0 14px 38px #3a276209}
+.cab{gap:12px;margin-bottom:24px}.cab b{font:22px titulo;letter-spacing:-.7px}.cab span{color:#62568a;font-size:14px}
+.ficha,.fila{gap:13px;border-radius:15px;padding:16px;border:1px solid #ded9f0;background:white;box-shadow:0 4px 8px #41326706}
+.ficha{border-color:#aa95ed;box-shadow:0 5px 16px #6048b816}.ficha strong,.fila b{flex:1;line-height:1.25}.ficha strong{font-size:17px}.nro{font:14px titulo;color:#665892;background:#f1edff;border-radius:9px;min-width:35px;text-align:center;padding:8px 4px}
+#simular{padding:10px 14px;border-radius:10px;background:#eee9ff;color:#5434a5;font-weight:bold;white-space:nowrap;font-size:14px}#simular:hover{background:#e1d8ff}
+#ramas{padding:19px 0 0 42px;position:relative;display:grid;gap:10px}.fila{position:relative;padding:13px 15px;font-size:15px}.fila:before{content:'';position:absolute;top:-31px;bottom:50%;left:-25px;width:24px;border:solid #b3a8d8;border-width:0 0 2px 2px;border-radius:0 0 0 10px}.fila:first-child:before{top:-20px}
+.fila svg{width:19px;height:19px;color:#736b94}.fila .check,.ok .fila .lock{display:none}.ok .fila .check{display:block;color:#15744c}.ok .fila{border-color:#8fcfb6}.ok .fila:before{border-color:#389773}.ok .ficha{border-color:#389773}.ok .nro{background:#dff5eb;color:#125b38}
+#mensaje{margin-top:20px;color:#514476;font-size:15px;min-height:44px}.ok #mensaje{color:#155c41}
+footer{padding:24px 0;gap:18px;border-top:1px solid var(--linea);font-size:14px;color:#58556d;flex-wrap:wrap}
+details{max-width:1180px;width:91%;margin:0 auto 26px;color:#45435b}summary{cursor:pointer;font-weight:bold;padding:10px 0}.datos{display:grid;grid-template-columns:repeat(3,1fr);gap:26px;padding:15px 0}.datos b{color:#211f36}.datos p{margin-top:6px;font-size:15px}
+#modo{height:100dvh;display:flex;flex-direction:column}#modo nav{background:#221e36;color:white;display:flex;align-items:center;justify-content:space-between;padding:7px 3%;font-size:14px;gap:10px}#modo button{padding:9px 12px;background:#393250;border-radius:9px}iframe{width:100%;flex:1;border:none;background:white}
+@media(prefers-reduced-motion:no-preference){.ok .fila{animation:entra .42s ease both}.ok .fila:nth-child(2){animation-delay:.08s}.ok .fila:nth-child(3){animation-delay:.16s}@keyframes entra{from{transform:translateX(-6px);background:#ddf7e8}to{transform:none;background:white}}button{transition:background .2s,transform .2s}button:active{transform:scale(.98)}}
+@media(max-width:860px){main{grid-template-columns:1fr;gap:30px;padding:33px 0}main,header,footer,details{max-width:620px}.datos{grid-template-columns:1fr}h1{font-size:clamp(45px,9vw,60px);margin:14px 0}header{padding:16px 0}.links span{display:none}.accion{margin:20px 0 10px}.marca{font-size:19px}.marca img{width:30px}}
+@media(max-width:550px){article{border-radius:20px;padding:16px}.ficha,.fila{padding:12px;gap:9px}.ficha strong,.fila b{font-size:14px}.cab b{font-size:19px}.cab{margin-bottom:14px}.cab span{font-size:12px}#simular{font-size:13px;padding:10px}.ficha .nro{display:none}#ramas{padding-left:29px}.fila:before{left:-16px;width:15px}.accion{gap:12px;font-size:15px}.principal{padding:14px}.principal span{margin-left:5px}#modo nav{font-size:12px}#modo nav span{max-width:12ch;text-align:center}footer{gap:8px}.links{font-size:13px}}
+</style></head>
+<body><div id="portada">
+<header><div class="marca"><img alt="" id="logo">Mis Correlativas</div><div class="links"><span>Gabriel Bertero</span><a href="https://github.com/gabibertero/mis_correlativas/tree/redesign-v2/fuente" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div></header>
+<main>
+<section><div class="tag">Ingeniería en Sistemas · UTN Córdoba</div>
+<h1>¿Qué podés cursar si <em>aprobás un final?</em></h1>
+<p>Creé Mis Correlativas para decidir qué final rendir primero y organizar el próximo cuatrimestre según las materias que se habilitan.</p>
+<div class="accion"><button class="principal" id="explorar">Explorar la demo <span>→</span></button><button class="sec" id="irMalla">Ver malla</button></div>
+<small id="nota" role="status">Sin registro · Datos ficticios · Se reinicia al recargar</small></section>
+<article id="ejemplo"><div class="cab"><b>Probá un escenario</b><span id="cantidad"></span></div>
+<div class="ficha"><span class="nro">06</span><strong>Algoritmo y Estructura de Datos</strong><button id="simular" aria-pressed="false">Aprobar final</button></div>
+<div id="ramas"></div><p id="mensaje" aria-live="polite"></p></article>
+</main>
+<details><summary>Cómo desarrollé el proyecto</summary><div class="datos">
+<div><b>Reglas académicas</b><p>Separé las reglas de cursado y de examen en un motor de JavaScript que evalúa 36 materias obligatorias y un catálogo de 19 electivas.</p></div>
+<div><b>Aplicación y datos</b><p>Usé Astro para las seis vistas y Supabase para las cuentas de la aplicación. Esta demo funciona en memoria, sin conexión a la base de datos.</p></div>
+<div><b>Pruebas</b><p>Verifiqué las reglas con Node.js y los recorridos de escritorio y celular con Playwright. <a href="https://github.com/gabibertero/mis_correlativas/actions/runs/49913362990" target="_blank" rel="noopener noreferrer"><u>Ver ejecución ↗</u></a></p></div>
+</div></details>
+<footer><span>Gabriel Bertero · Proyecto personal</span><span>Astro &nbsp; / &nbsp; JavaScript &nbsp; / &nbsp; Supabase &nbsp; / &nbsp; Playwright</span></footer>
+</div>
+<section id="modo" hidden><nav aria-label="Demo"><button id="volver">← Proyecto</button><span>Demo · Datos ficticios</span><button id="reiniciar">Reiniciar</button></nav><iframe id="app" title="Mis Correlativas · Ejemplo interactivo"></iframe></section>
+<noscript>Activá JavaScript para probar el simulador.</noscript>
+<script>
+const $=id=>document.getElementById(id);
+$('logo').src=document.querySelector('link[rel=icon]').href;
+const seed=@@seed@@, materias=@@titles@@,cantidades=@@counts@@;
+const mapa=new Map();
+window.almacen={getItem:k=>mapa.get(k)??null,setItem:(k,v)=>mapa.set(k,String(v)),removeItem:k=>mapa.delete(k),key:i=>[...mapa.keys()][i],get length(){return mapa.size}};
+let paginas,aprobada=false,actual='',origen;
+const icon='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">';
+$('ramas').innerHTML=materias.map((m,i)=>'<div class="fila"><span class="nro">'+[19,20,23][i]+'</span><b>'+m+'</b>'+icon.replace('<svg','<svg class="lock"')+'<rect x="5" y="10" width="14" height="11" rx="3"/><path d="M8 10V7a4 4 0 0 1 8 0v3"/></svg>'+icon.replace('<svg','<svg class="check"')+'<path d="m4 12 5 5 11-11"/></svg></div>').join('');
+function escenario(valor){
+ aprobada=valor;
+ $('ejemplo').classList.toggle('ok',valor);
+ $('simular').setAttribute('aria-pressed',String(valor));
+ $('simular').textContent=valor?'Deshacer':'Aprobar final';
+ $('cantidad').textContent=cantidades[+valor]+' de 36 aprobadas';
+ $('mensaje').textContent=valor?'¡Se habilitaron 3 materias! Abrí la malla para verlas en el plan de estudios.':'En este ejemplo, a las tres materias les falta el mismo requisito. Tocá «Aprobar final» para ver qué cambia.';
+}
+escenario(false);
+$('simular').onclick=()=>escenario(!aprobada);
+function preparar(){
+ mapa.clear();
+ const estado={...seed};if(aprobada)estado[6]={estado:'aprobada'};
+ mapa.set('corr:v1:estado',JSON.stringify(estado));mapa.set('corr:v1:temaColor','"violeta"');mapa.set('corr:v1:tema','light');
+}
+function abrir(ruta){
+ const [r,hash]=ruta.split('#');
+ actual=Object.hasOwn(paginas,r)?r:'';
+ $('app').onload=()=>{if(hash)$('app').contentDocument.getElementById(hash)?.scrollIntoView()};
+ $('app').srcdoc=paginas[actual];
+}
+async function entrar(ruta,boton){
+ origen=boton;
+ try{
+ if(!paginas){
+ const datos=Uint8Array.from(atob('@@payload@@'),c=>c.charCodeAt(0));
+ const stream=new Blob([datos]).stream().pipeThrough(new DecompressionStream('gzip'));
+ const {pages,files}=await new Response(stream).json();
+ for(const k of Object.keys(pages))pages[k]=pages[k].replace(/@@archivo(\d+)@@/g,(_,n)=>files[n]);
+ paginas=pages;
+ }
+ preparar();$('portada').hidden=true;$('modo').hidden=false;abrir(ruta);$('volver').focus();
+ }catch{$('nota').textContent='No se pudo abrir la demo. Probá con una versión reciente de Chrome, Safari o Firefox.'}
+}
+$('explorar').onclick=e=>entrar('',e.currentTarget);
+$('irMalla').onclick=e=>entrar('malla/',e.currentTarget);
+$('volver').onclick=()=>{$('modo').hidden=true;$('portada').hidden=false;$('app').srcdoc='';mapa.clear();origen.focus()};
+$('reiniciar').onclick=()=>{escenario(false);preparar();abrir(actual)};
+</script></body></html>
