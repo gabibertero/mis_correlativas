@@ -9,6 +9,7 @@
   "scripts": {
     "dev": "astro dev",
     "build": "astro build",
+    "postbuild": "node tools/incluir-demo.mjs",
     "preview": "astro preview",
     "test": "node --test",
     "demo": "node tools/demo.mjs"
