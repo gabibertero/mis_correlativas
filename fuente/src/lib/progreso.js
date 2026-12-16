@@ -52,7 +52,36 @@ export function limpiarLocal() {
     const claves = [];
     for (let i = 0; i < (a?.length ?? 0); i++) claves.push(a.key(i));
     for (const k of claves) if (k.startsWith(PREFIJO) && k !== `${PREFIJO}tema`) a.removeItem(k);
-  } catch { /* bloqueado: nada que limpiar */ }
+    return true;
+  } catch { return false; }
+}
+
+// Copia de cambios sin confirmar. Permanece aislada si otra cuenta ocupa las claves v1.
+export const leerPendiente = (id) => almacen()?.getItem('corr:pendiente:' + id);
+export function conservarPendiente(id, copia) {
+  almacen()?.setItem('corr:pendiente:' + id, copia);
+}
+export function quitarPendiente(id, copia) {
+  if (leerPendiente(id) === copia) almacen()?.removeItem('corr:pendiente:' + id);
+}
+
+/** Conserva las claves antiguas sin dueño antes de abrir una cuenta. Nunca se sincronizan. */
+export function resguardarSinCuenta() {
+  const a = almacen();
+  if (!a || leer('uid') != null) return false;
+  const copia = {};
+  for (let i = 0; i < a.length; i++) {
+    const k = a.key(i);
+    if (k?.startsWith(PREFIJO) && k !== PREFIJO + 'tema') copia[k] = a.getItem(k);
+  }
+  if (!Object.keys(copia).length) return false;
+  const clave = 'corr:resguardo-sin-uid';
+  const texto = JSON.stringify(copia);
+  const previo = a.getItem(clave);
+  if (previo != null && previo !== texto) throw new Error('Ya existe otro respaldo local.');
+  a.setItem(clave, texto); // si falla por cuota, interrumpir antes de limpiar
+  if (a.getItem(clave) !== texto) throw new Error('No se pudo verificar el respaldo local.');
+  return true;
 }
 
 const esObj = (x) => x && typeof x === 'object' && !Array.isArray(x);
@@ -192,7 +221,9 @@ export function validarImport(texto) {
   return { ok: true, datos: { estado, plan: limpiarPlan(j.plan), recursar: limpiarRecursar(j.recursar), fechas: limpiarFechas(j.fechas), finales: limpiarFinales(j.finales), electivas: limpiarElectivas(j.electivas), licenciatura: limpiarLicenciatura(j.licenciatura), opcionesPlan: limpiarOpcionesPlan(j.opcionesPlan), nombre: limpiarNombre(j.nombre), temaColor: limpiarTemaColor(j.temaColor), temaModo: limpiarTemaModo(j.temaModo) } };
 }
 export function aplicarImport({ estado, plan, recursar = [], fechas, finales = {}, electivas, licenciatura = null, opcionesPlan = {}, nombre = '', temaColor = 'verde', temaModo = null }) {
-  guardarEstado(estado); guardarPlan(plan); guardarRecursar(recursar); guardarFechas(fechas); guardarFinales(finales); guardarElectivas(electivas);
-  guardarLicenciatura(licenciatura); guardarOpcionesPlan(opcionesPlan);
-  guardarNombre(nombre); guardarTemaColor(temaColor); guardarTemaModo(temaModo);
+  return [
+    guardarEstado(estado), guardarPlan(plan), guardarRecursar(recursar), guardarFechas(fechas),
+    guardarFinales(finales), guardarElectivas(electivas), guardarLicenciatura(licenciatura),
+    guardarOpcionesPlan(opcionesPlan), guardarNombre(nombre), guardarTemaColor(temaColor), guardarTemaModo(temaModo),
+  ].every(Boolean);
 }
