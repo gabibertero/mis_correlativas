@@ -36,7 +36,7 @@ test.describe('todas las paginas', () => {
       expect(sinNombre).toEqual([]);
     });
   }
-  test('links internos del build dan 200 (base /Correlativas/)', async ({ page, request }) => {
+  test('links internos del build dan 200 (base /mis_correlativas/)', async ({ page, request }) => {
     const vistos = new Set(); const rotos = [];
     for (const p of PAGINAS) {
       await page.goto(p);
@@ -180,7 +180,7 @@ test.describe('exportar / importar', () => {
       expect(r, `color ${color} deberia ser rojo`).toBeGreaterThan(g + 40);
       expect(dialogos).toBe(0);
       await expect(page.locator('[data-kpi="aprobadas"] [data-valor]')).toHaveText('14');
-      expect(await leerLS(page, 'estado')).toBeNull();
+      expect(await leerLS(page, 'estado')).toBe(previo);
     });
   }
   test('rechazar el confirm no cambia nada', async ({ page }, ti) => {
@@ -274,10 +274,11 @@ test.describe('robustez', () => {
   test('cuota agotada al editar no confirma el guardado', async ({ page }) => {
     await page.goto('malla/');
     await page.locator('button.mat[data-materia="2"]').click();
+    const previo = await leerLS(page, 'estado');
     await page.evaluate(() => { Storage.prototype.setItem = () => { throw new DOMException('quota', 'QuotaExceededError'); }; });
     await page.locator('[data-campo="estado"]').selectOption('aprobada');
     await expect(page.getByText('No se guardó el cambio. Revisá el espacio disponible.')).toBeVisible();
-    expect(await leerLS(page, 'estado')).toBeNull();
+    expect(await leerLS(page, 'estado')).toBe(previo);
   });
   test('sin JS: contenido visible y controles solo-JS ocultos', async ({ browser }) => {
     const ctx = await browser.newContext({ javaScriptEnabled: false });
