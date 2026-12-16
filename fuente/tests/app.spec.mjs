@@ -169,6 +169,7 @@ test.describe('exportar / importar', () => {
   for (const [nombre, contenido] of [['no json', 'hola'], ['otra app', '{"app":"x","version":1,"estado":{}}'], ['sin estado', '{"app":"correlativas","version":1}'], ['materias invalidas', '{"app":"correlativas","version":1,"estado":{"500":{"estado":"aprobada"}}}'], ['version 2', '{"app":"correlativas","version":2,"estado":{}}'], ['vacio', '']]) {
     test(`importar invalido (${nombre}) se rechaza en rojo y no cambia el estado`, async ({ page }, ti) => {
       await page.goto('');
+      const previo = await leerLS(page, 'estado');
       const f = ti.outputPath('mal.json'); fs.writeFileSync(f, contenido);
       let dialogos = 0; page.on('dialog', (d) => { dialogos++; d.accept(); });
       await page.locator('[data-importar-archivo]').setInputFiles(f);
@@ -239,10 +240,12 @@ test.describe('planificador', () => {
 test.describe('electivas', () => {
   test('habilitada/bloqueada, contador y persistencia', async ({ page }) => {
     await page.goto('electivas/');
-    const hab = page.locator('li[data-electiva][data-habilitada="si"]');
-    const blo = page.locator('li[data-electiva][data-habilitada="no"]');
+    const hab = page.locator('li[data-electiva][data-activa="si"][data-habilitada="si"]');
+    const blo = page.locator('li[data-electiva][data-activa="si"][data-habilitada="no"]');
     expect((await hab.count()) + (await blo.count())).toBe(19);
-    await expect(blo.first().locator('select')).toBeDisabled();
+    // Una correlativa pendiente avisa, pero permite registrar el historial académico.
+    await expect(blo.first().locator('select')).toBeEnabled();
+    await expect(page.locator('li[data-electiva][data-activa="no"]:visible')).toHaveCount(0);
     await expect(blo.first().locator('[data-faltan]')).toBeVisible();
     const el = hab.first(); const id = await el.getAttribute('data-electiva');
     await el.locator('select').selectOption('aprobada');
